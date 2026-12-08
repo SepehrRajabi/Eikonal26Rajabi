@@ -1,0 +1,10 @@
+{
+  "[odin]": {
+    "editor.formatOnSave": true,
+    "editor.formatOnPaste": true,
+    "editor.defaultFormatter": "DanielGavin.ols"
+  },
+  "ols.server.path": "ols",
+  "ols.updates.checkOnStartup": false,
+  "ols.prompt.AskCreateOLS": false
+}
