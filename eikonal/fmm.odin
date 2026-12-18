@@ -44,9 +44,8 @@ fmm_iterate :: proc(s: ^Solver) -> SolverError {
 			for side in ([2]int{-1, 1}) {
 				candidate_neighbour := candidate
 				candidate_neighbour[d] += side
-				if candidate_neighbour[d] < 0 || candidate_neighbour[d] >= s.grid.shape[d] {
-					continue
-				}
+				if !in_bounds(candidate_neighbour, d, s.grid) do continue
+
 				j := int(i) + side * s.grid.stride[d]
 				if s.state[j] == .Visited || s.slowness[j] >= INF {
 					continue
