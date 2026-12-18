@@ -30,9 +30,12 @@ make_stride_from_shape :: proc(
 	stride: [MAX_ALLOWED_DIMENSIONS]int,
 ) {
 	stride[MAX_ALLOWED_DIMENSIONS - 1] = 1
-	#reverse for d in shape {
-		stride[d] = stride[d + 1] * shape[d + 1]
+
+	#reverse for _, i in shape {
+		if i == MAX_ALLOWED_DIMENSIONS - 1 do continue
+		stride[i] = stride[i + 1] * shape[i + 1]
 	}
+
 	return stride
 }
 
