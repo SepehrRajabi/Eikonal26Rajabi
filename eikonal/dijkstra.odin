@@ -97,9 +97,14 @@ dijkstra_iterate :: proc(s: ^Solver) -> SolverError {
 				s.state[j] = .Candidate
 				s.parent[j] = candidate_node_idx
 				s.processed_at[j] = s.epoch
-				heap_push_or_decrease(&s.heap, j)
+
+				err := heap_push_or_decrease(&s.heap, j)
+				if err != nil {
+					return .Runtime_Error
+				}
 			}
 		}
 	}
+
 	return .None
 }
