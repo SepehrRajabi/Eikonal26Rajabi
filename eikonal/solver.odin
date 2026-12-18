@@ -10,6 +10,8 @@ SolverError :: enum i32 {
 	Invalid_Initial_Value = 3,
 	Invalid_Argument      = 4,
 	Already_Done          = 5,
+	Runtime_Error         = 6,
+	Out_Of_Memory         = 7,
 }
 
 Connectivity :: enum i32 {
@@ -27,20 +29,6 @@ NodeState :: enum u8 {
 Options :: struct {
 	connectivity:   Connectivity,
 	max_iterations: uint,
-}
-
-validate_options :: proc(s: ^Solver) -> SolverError {
-	if s.options.max_iterations == 0 {
-		return .Invalid_Argument
-	}
-
-	if s.options.connectivity < .Face_Connectivity ||
-	   s.options.connectivity > .Vertex_Connectivity ||
-	   int(s.options.connectivity) > s.grid.ndim {
-		return .Invalid_Argument
-	}
-
-	return .None
 }
 
 @(private)
@@ -93,11 +81,17 @@ solver_init :: proc(
 	s: Solver,
 	err: SolverError,
 ) {
+	merr: runtime.Allocator_Error
+
 	s.method = method
 	s.grid = grid
 	s.iterations = 0
 	s.epoch = 0
 	s.number_of_offsets = 0
+
+	defer if err != nil {
+		solver_destroy(&s)
+	}
 
 	validate_options(&s) or_return
 	s.options = options
@@ -118,11 +112,26 @@ solver_init :: proc(
 	s.converged = false
 
 	s.allocator = allocator
-	heap_init(arrival_time, allocator)
 
-	if err != nil {
-		defer solver_destroy(&s)
+	heap, herr := heap_init(s.arrival_time, allocator)
+	if herr != nil {
+		return {}, .Runtime_Error
 	}
+	s.heap = heap
+
+	if method == .Dijkstra {
+		if s.parent, merr = make([]int, s.grid.count, allocator); merr != nil {
+			return {}, .Out_Of_Memory
+		}
+		for &p in s.parent {
+			p = -1
+		}
+		calculate_offsets(&s)
+	}
+
+	initiate_arrival_time(&s)
+
+	initiate_process_time(&s)
 
 	return s, .None
 }
@@ -136,7 +145,7 @@ solver_iterate :: proc(s: ^Solver) -> SolverError {
 	case .Dijkstra:
 		dijkstra_iterate(s) or_return
 	case .Fast_Marching:
-	// fast_marching_iterate(s) or_return
+		fmm_iterate(s) or_return
 	case .Fast_Sweeping:
 	// fast_sweeping_iterate(s) or_return
 	}
@@ -178,5 +187,33 @@ validate_arrival_time :: proc(s: ^Solver, arrival_time: []f64) -> SolverError {
 			return .Invalid_Initial_Value
 		}
 	}
+	return .None
+}
+
+initiate_arrival_time :: proc(s: ^Solver) {
+	// the algorithm has not been executed yet so arrival time for each node is INF
+	for &el in s.arrival_time {
+		el = INF
+	}
+}
+
+initiate_process_time :: proc(s: ^Solver) {
+	// nothing has been processed yet so initiate the array with -1
+	for &v in s.processed_at {
+		v -= 1
+	}
+}
+
+validate_options :: proc(s: ^Solver) -> SolverError {
+	if s.options.max_iterations == 0 {
+		return .Invalid_Argument
+	}
+
+	if s.options.connectivity < .Face_Connectivity ||
+	   s.options.connectivity > .Vertex_Connectivity ||
+	   int(s.options.connectivity) > s.grid.ndim {
+		return .Invalid_Argument
+	}
+
 	return .None
 }
