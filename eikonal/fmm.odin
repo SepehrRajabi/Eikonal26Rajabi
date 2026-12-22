@@ -1,5 +1,17 @@
 package eikonal
 
+import "core:math"
+
+// Godunov upwind update of node j (multi-index cn) from its Visited axis neighbours.
+//
+// Along each axis the one-sided difference towards the smaller neighbour has the
+// form sqrt(w) * (t - a), where
+//   first order:  a = t1,               w = 1 / h^2
+//   second order: a = (4 * t1 - t2) / 3, w = 9 / (4 * h^2)
+// so the discrete eikonal equation is sum_d w_d * max(t - a_d, 0)^2 = slowness^2.
+// The second-order stencil is only used where t2 is Visited and t2 <= t1.
+//
+// Returns INF if no neighbour has been visited.
 local_update :: proc(
 	grid: Grid,
 	arrival_time: []f64,
@@ -11,43 +23,105 @@ local_update :: proc(
 ) -> (
 	t: f64,
 ) {
-	// TODO: completely implement
-	return
+	Term :: struct {
+		a, w: f64,
+	}
+	terms: [MAX_ALLOWED_DIMENSIONS]Term
+	n := 0
+
+	for d in 0 ..< grid.ndim {
+		// upwind neighbour: the smaller of the two visited ones along this axis
+		t1 := INF
+		upwind_side := 0
+		for side in FACE_OFFSETS {
+			neighbour := cn
+			neighbour[d] += side
+			if !in_bounds(neighbour, d, grid) do continue
+
+			k := j + side * grid.stride[d]
+			if state[k] == .Visited && arrival_time[k] < t1 {
+				t1 = arrival_time[k]
+				upwind_side = side
+			}
+		}
+		if upwind_side == 0 do continue
+
+		h := grid.spacing[d]
+		term := Term{t1, 1 / (h * h)}
+
+		if order >= 2 {
+			second := cn
+			second[d] += 2 * upwind_side
+			if in_bounds(second, d, grid) {
+				k := j + 2 * upwind_side * grid.stride[d]
+				if state[k] == .Visited && arrival_time[k] <= t1 {
+					term = {(4 * t1 - arrival_time[k]) / 3, 9 / (4 * h * h)}
+				}
+			}
+		}
+
+		// insert, keeping the terms sorted by a
+		slot := n
+		for slot > 0 && terms[slot - 1].a > term.a {
+			terms[slot] = terms[slot - 1]
+			slot -= 1
+		}
+		terms[slot] = term
+		n += 1
+	}
+
+	if n == 0 do return INF
+
+	// Add axes in increasing order of a, stopping once the next one is no longer
+	// upwind of the solution. Working relative to the smallest a avoids cancellation.
+	base := terms[0].a
+	t = INF
+	A, B, C := 0.0, 0.0, -slowness * slowness
+	for term in terms[:n] {
+		if t <= term.a do break
+		a := term.a - base
+		A += term.w
+		B += term.w * a
+		C += term.w * a * a
+		t = base + (B + math.sqrt(max(B * B - A * C, 0))) / A
+	}
+	return t
 }
 
 
 fmm_iterate :: proc(s: ^Solver) -> SolverError {
-	if s.done || heap_len(&s.heap) == 0 {
+	if s.done {
 		return .None
 	}
 
-	for i in 0 ..< s.options.max_iterations {
-		if s.done {
-			return .None
-		}
+	for _ in 0 ..< s.options.max_iterations {
 		if heap_len(&s.heap) == 0 {
-			s.done = true
-			return .Already_Done
+			break
 		}
 
 		candidate_node_idx := heap_pop(&s.heap)
 		s.state[candidate_node_idx] = .Visited
 
 		if s.accepted_at != nil {
-			s.accepted_at[i] = s.epoch
+			s.accepted_at[candidate_node_idx] = s.epoch
 		}
 		s.epoch += 1
 		s.iterations += 1
 
 		candidate := coords_of(&s.grid, candidate_node_idx)
 		for d in 0 ..< s.grid.ndim {
-			for side in ([2]int{-1, 1}) {
+			for side in FACE_OFFSETS {
 				candidate_neighbour := candidate
 				candidate_neighbour[d] += side
 				if !in_bounds(candidate_neighbour, d, s.grid) do continue
 
-				j := int(i) + side * s.grid.stride[d]
+				j := candidate_node_idx + side * s.grid.stride[d]
 				if s.state[j] == .Visited || s.slowness[j] >= INF {
+					continue
+				}
+				// Sources are boundary data and keep their prescribed value. They are the
+				// only queued nodes that were never updated.
+				if s.state[j] == .Candidate && s.processed_at[j] == NEVER_PROCESSED {
 					continue
 				}
 				t := local_update(
