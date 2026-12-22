@@ -6,6 +6,7 @@ This project can be seen as the spiritual successor of my [Path-Finding-Visualiz
 
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [Overview](#overview)
 - [Requirements](#requirements)
 - [Build and Run](#build-and-run)
@@ -14,6 +15,25 @@ This project can be seen as the spiritual successor of my [Path-Finding-Visualiz
 - [Tests](#tests)
 - [Project Structure](#project-structure)
 - [Using the Solver](#using-the-solver)
+
+## Screenshots
+
+All four algorithms on the same map. Dijkstra can only follow the grid, while fast marching comes close
+to the true distance and finds a smooth path:
+
+![Animated comparison of Dijkstra and fast marching around disc obstacles](docs/images/comparison.gif)
+
+A single algorithm, with the solve times of all of them:
+
+![Fast marching of order 2 around disc obstacles](docs/images/single.png)
+
+The front moves three times slower through the striped area, so the fastest path goes around it:
+
+![Comparison of the algorithms on a map with a slow area](docs/images/slow_area.png)
+
+The path follows the destination when it is moved:
+
+![Moving the destination around a slow area](docs/images/destination.gif)
 
 ## Overview
 
@@ -179,6 +199,7 @@ marching in 2D and 3D, and check paths, walls, invalid options, the heap and ste
 | `eikonal/heap.odin` | Binary min-heap with decrease-key |
 | `eikonal/utils.odin` | Shared helpers |
 | `eikonal/*_test.odin` | Tests |
+| `docs/images/` | Images for this README |
 
 ## Using the Solver
 
