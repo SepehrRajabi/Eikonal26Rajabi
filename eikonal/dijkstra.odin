@@ -7,27 +7,35 @@ import "core:math"
 calculate_offsets :: proc(s: ^Solver) {
 	grid := &s.grid
 
-	for x in -1 ..= 1 {
-		for y in -1 ..= 1 {
-			for z in -1 ..= 1 {
-				if x == 0 && y == 0 && z == 0 {
-					continue
-				}
-
-				length := 0.0
-				for d in 0 ..< grid.ndim {
-					length += grid.spacing[d] * grid.spacing[d]
-				}
-
+	#unroll for x in -1 ..= 1 {
+		#unroll for y in -1 ..= 1 {
+			#unroll for z in -1 ..= 1 {
 				direction := [MAX_ALLOWED_DIMENSIONS]int{x, y, z}
 
-				delta := index_of(grid, direction)
+				// Count the axes this offset moves along: 1 for face, 2 for edge and
+				// 3 for vertex neighbours, matching the values of Connectivity.
+				axes := 0
+				length := 0.0
+				inside := true
+				for d in 0 ..< MAX_ALLOWED_DIMENSIONS {
+					if direction[d] != 0 {
+						axes += 1
+						length += grid.spacing[d] * grid.spacing[d]
+						// the grid has no neighbours along unused dimensions
+						inside &&= d < grid.ndim
+					}
+				}
 
-				offset := Offset{direction, math.sqrt(length), delta}
+				// `continue` is not allowed inside #unroll loops
+				if inside && axes > 0 && axes <= int(s.options.connectivity) {
+					delta := index_of(grid, direction)
 
-				s.offsets[s.number_of_offsets] = offset
+					offset := Offset{direction, math.sqrt(length), delta}
 
-				s.number_of_offsets += 1
+					s.offsets[s.number_of_offsets] = offset
+
+					s.number_of_offsets += 1
+				}
 			}
 		}
 	}
