@@ -13,6 +13,7 @@ This project can be seen as the spiritual successor of my [Path-Finding-Visualiz
 - [Docker](#docker)
 - [Controls](#controls)
 - [Tests](#tests)
+- [Continuous Integration](#continuous-integration)
 - [Project Structure](#project-structure)
 - [Using the Solver](#using-the-solver)
 
@@ -77,7 +78,9 @@ as `libraygui.a`. The raylib that comes with Odin only supports X11. On a Waylan
 through XWayland, which most desktops provide. For native Wayland support, raylib has to be built
 from source as well.
 
-The toolchain stage of the [Dockerfile](Dockerfile) contains the commands and packages for both.
+The script [ci/install_toolchain.sh](ci/install_toolchain.sh) does both. It is written for Debian 13,
+and installs the pinned versions of Odin, raylib and raygui. On other distributions, it shows the
+necessary commands and packages.
 
 ## Build and Run
 
@@ -93,8 +96,8 @@ On Windows, use `-out:out/eikonal.exe` and start `out\eikonal.exe`.
 
 ## Docker
 
-The [Dockerfile](Dockerfile) pins Odin and all libraries that depend on its version. It supports
-`amd64` and `arm64`.
+The [Dockerfile](Dockerfile) uses the versions of Odin, raylib and raygui that are pinned in
+[ci/install_toolchain.sh](ci/install_toolchain.sh). It supports `amd64` and `arm64`.
 
 Build the project and run its tests, without installing Odin:
 
@@ -179,6 +182,17 @@ odin test eikonal
 The tests compare Dijkstra with exact grid distances, measure the order of convergence of fast
 marching in 2D and 3D, and check paths, walls, invalid options, the heap and stepping.
 
+## Continuous Integration
+
+GitLab runs the pipeline in [.gitlab-ci.yml](.gitlab-ci.yml) for every push:
+
+1. `test` runs all tests.
+2. `build` builds the visualizer if the tests have passed. The program for Linux (`amd64`) can be
+   downloaded from this job for four weeks. It needs a system at least as recent as Debian 13, and
+   has to be made executable with `chmod +x eikonal` if the download has removed the permission.
+
+Both jobs use the same pinned versions as the Dockerfile.
+
 ## Project Structure
 
 | File | Contents |
@@ -200,6 +214,7 @@ marching in 2D and 3D, and check paths, walls, invalid options, the heap and ste
 | `eikonal/utils.odin` | Shared helpers |
 | `eikonal/*_test.odin` | Tests |
 | `docs/images/` | Images for this README |
+| `ci/install_toolchain.sh` | Installs the pinned versions of Odin, raylib and raygui on Debian |
 
 ## Using the Solver
 
