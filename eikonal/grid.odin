@@ -113,7 +113,14 @@ make_grid :: proc(shape: []int, spacing: []f64) -> (g: Grid, err: GridError) {
 		return {}, err
 	}
 
-	for d in 0 ..< MAX_ALLOWED_DIMENSIONS {
+	if len(spacing) != len(shape) {
+		return {}, .Invalid_Spacing
+	}
+
+	// unused trailing dimensions have a single node
+	g.shape = 1
+	g.spacing = 1
+	for d in 0 ..< len(shape) {
 		g.shape[d] = shape[d]
 		g.spacing[d] = spacing[d]
 	}
