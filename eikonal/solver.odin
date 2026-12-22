@@ -74,6 +74,10 @@ Solver :: struct {
 	done:              bool,
 }
 
+// On entry arrival_time holds the initial condition: a finite value at every
+// source node and INF everywhere else. On success the solver takes ownership of
+// slowness and arrival_time, which must have been allocated with `allocator`;
+// on failure they still belong to the caller.
 solver_init :: proc(
 	grid: Grid,
 	method: Method,
@@ -87,6 +91,7 @@ solver_init :: proc(
 ) {
 	merr: runtime.Allocator_Error
 
+	s.allocator = allocator
 	s.method = method
 	s.grid = grid
 	s.iterations = 0
@@ -104,22 +109,18 @@ solver_init :: proc(
 	if arrival_time_err != .None {
 		return s, .Invalid_Argument
 	}
-	s.arrival_time = arrival_time
 
 	slowness_err := validate_slowness(&s.grid, slowness)
 	if slowness_err != .None {
 		return s, .Invalid_Argument
 	}
-	s.slowness = slowness
 
 	s.done = false
 	s.converged = false
 
-	s.allocator = allocator
-
-	heap, herr := heap_init(s.arrival_time, allocator)
+	heap, herr := heap_init(arrival_time, allocator)
 	if herr != nil {
-		return {}, .Runtime_Error
+		return s, .Runtime_Error
 	}
 	s.heap = heap
 
@@ -132,7 +133,7 @@ solver_init :: proc(
 
 	if method == .Dijkstra {
 		if s.parent, merr = make([]int, s.grid.count, allocator); merr != nil {
-			return {}, .Out_Of_Memory
+			return s, .Out_Of_Memory
 		}
 		for &p in s.parent {
 			p = -1
@@ -140,9 +141,12 @@ solver_init :: proc(
 		calculate_offsets(&s)
 	}
 
-	initiate_arrival_time(&s)
-
 	initiate_process_time(&s)
+
+	initiate_sources(&s, arrival_time, slowness) or_return
+
+	s.arrival_time = arrival_time
+	s.slowness = slowness
 
 	return s, .None
 }
@@ -203,11 +207,22 @@ validate_arrival_time :: proc(s: ^Solver, arrival_time: []f64) -> SolverError {
 	return .None
 }
 
-initiate_arrival_time :: proc(s: ^Solver) {
-	// the algorithm has not been executed yet so arrival time for each node is INF
-	for &el in s.arrival_time {
-		el = INF
+// Queue every node with a finite initial arrival time. Sources inside walls are discarded.
+@(private)
+initiate_sources :: proc(s: ^Solver, arrival_time, slowness: []f64) -> SolverError {
+	for &t, i in arrival_time {
+		s.state[i] = .Far
+		if slowness[i] >= INF {
+			t = INF
+		}
+		if t < INF {
+			s.state[i] = .Candidate
+			if heap_push_or_decrease(&s.heap, i) != nil {
+				return .Out_Of_Memory
+			}
+		}
 	}
+	return .None
 }
 
 initiate_process_time :: proc(s: ^Solver) {
