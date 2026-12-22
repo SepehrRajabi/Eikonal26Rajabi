@@ -29,6 +29,7 @@ NodeState :: enum u8 {
 Options :: struct {
 	connectivity:   Connectivity,
 	max_iterations: uint,
+	order:          int, // fast marching only: 1 or 2, order of the upwind differences
 }
 
 @(private)
