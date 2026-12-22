@@ -1,0 +1,40 @@
+# Run all tests, then build the visualizer with the pinned versions of Odin, raylib and
+# raygui from ci/install_toolchain.sh. The program can be downloaded from the build job.
+
+default:
+  image: debian:trixie-20261218-slim
+  before_script:
+    - sh ci/install_toolchain.sh
+    - export ODIN_ROOT=/opt/odin PATH="/opt/odin:$PATH"
+    - odin version
+
+stages:
+  - test
+  - build
+
+# One pipeline per push: for the merge request if there is one, otherwise for the branch.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+test:
+  stage: test
+  script:
+    - odin test eikonal -out:/tmp/tests -define:ODIN_TEST_FANCY=false
+
+# Only runs if the tests have passed.
+build:
+  stage: build
+  script:
+    - mkdir -p out
+    - odin build . -vet -o:speed -out:out/eikonal
+    - cp ui/fonts/OFL.txt out/FiraSans-OFL.txt # the font is part of the program
+  artifacts:
+    name: "eikonal-linux-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - out/
+    expire_in: 4 weeks
