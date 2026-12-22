@@ -174,6 +174,25 @@ solver_iterate :: proc(s: ^Solver) -> SolverError {
 	return .None
 }
 
+// Accept at most `count` further nodes, so a front can be shown while it advances.
+// Unlike solver_iterate this never gives up: s.done is only set once the solve is
+// complete.
+solver_step :: proc(s: ^Solver, count: uint) -> SolverError {
+	max_iterations := s.options.max_iterations
+	s.options.max_iterations = count
+	defer s.options.max_iterations = max_iterations
+
+	switch s.method {
+	case .Dijkstra:
+		return dijkstra_iterate(s)
+	case .Fast_Marching:
+		return fmm_iterate(s)
+	case .Fast_Sweeping:
+		return .Invalid_Method // not implemented yet
+	}
+	return .Invalid_Method
+}
+
 // Run the solver until completion
 solver_run :: proc(s: ^Solver) -> SolverError {
 	for !s.done {
