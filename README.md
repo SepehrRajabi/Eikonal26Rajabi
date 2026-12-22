@@ -269,3 +269,7 @@ predecessors, while fast marching follows the steepest descent of the arrival ti
 path, ok := eikonal.solver_path(&solver, eikonal.index_of(&grid, {50, 100, 0}))
 defer delete(path)
 ```
+
+## AI Usage Acknowledgment
+
+In this project Anthropic's Opus 5.6 model was used to make the UI look clean, writting tests and making sure the ci/cd works properly.
