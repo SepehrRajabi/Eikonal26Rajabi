@@ -14,6 +14,9 @@ SolverError :: enum i32 {
 	Out_Of_Memory         = 7,
 }
 
+// Value of processed_at for nodes that have not been updated yet
+NEVER_PROCESSED :: max(uint)
+
 Connectivity :: enum i32 {
 	Face_Connectivity   = 1, // 4 neighbours in 2D,  6 in 3D (axis neighbours)
 	Edge_Connectivity   = 2, // 8 neighbours in 2D, 18 in 3D
@@ -120,6 +123,13 @@ solver_init :: proc(
 	}
 	s.heap = heap
 
+	if s.state, merr = make([]NodeState, s.grid.count, allocator); merr != nil {
+		return s, .Out_Of_Memory
+	}
+	if s.processed_at, merr = make([]uint, s.grid.count, allocator); merr != nil {
+		return s, .Out_Of_Memory
+	}
+
 	if method == .Dijkstra {
 		if s.parent, merr = make([]int, s.grid.count, allocator); merr != nil {
 			return {}, .Out_Of_Memory
@@ -175,6 +185,8 @@ solver_destroy :: proc(s: ^Solver) {
 	delete(s.state, s.allocator)
 	delete(s.slowness, s.allocator)
 	delete(s.accepted_at, s.allocator)
+	delete(s.processed_at, s.allocator)
+	delete(s.parent, s.allocator)
 	s^ = {}
 }
 
@@ -199,9 +211,9 @@ initiate_arrival_time :: proc(s: ^Solver) {
 }
 
 initiate_process_time :: proc(s: ^Solver) {
-	// nothing has been processed yet so initiate the array with -1
+	// nothing has been processed yet
 	for &v in s.processed_at {
-		v -= 1
+		v = NEVER_PROCESSED
 	}
 }
 
