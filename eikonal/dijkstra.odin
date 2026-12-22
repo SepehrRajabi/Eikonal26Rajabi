@@ -42,17 +42,13 @@ calculate_offsets :: proc(s: ^Solver) {
 }
 
 dijkstra_iterate :: proc(s: ^Solver) -> SolverError {
-	if s.done || heap_len(&s.heap) == 0 {
+	if s.done {
 		return .None
 	}
 
-	for i in 0 ..< s.options.max_iterations {
-		if s.done {
-			return .None
-		}
+	for _ in 0 ..< s.options.max_iterations {
 		if heap_len(&s.heap) == 0 {
-			s.done = true
-			return .Already_Done
+			break
 		}
 
 		// get the node with the smallest key and mark it as visited
@@ -112,6 +108,11 @@ dijkstra_iterate :: proc(s: ^Solver) -> SolverError {
 				}
 			}
 		}
+	}
+
+	if heap_len(&s.heap) == 0 {
+		s.done = true
+		s.converged = true
 	}
 
 	return .None
