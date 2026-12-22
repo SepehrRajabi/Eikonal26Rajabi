@@ -62,33 +62,18 @@ heap_contains :: #force_inline proc(heap: ^IndexHeap, node: int) -> bool {
 }
 
 @(private = "file")
-left_child_offset :: #force_inline proc(i: int) -> int {
+left_child :: #force_inline proc(i: int) -> int {
 	return 2 * i + 1
 }
 
 @(private = "file")
-left_child :: #force_inline proc(heap: ^IndexHeap, i: int) -> int {
-	return heap.positions[left_child_offset(i)]
-}
-
-@(private = "file")
-right_child_offset :: #force_inline proc(i: int) -> int {
+right_child :: #force_inline proc(i: int) -> int {
 	return 2 * i + 2
 }
 
 @(private = "file")
-right_child :: #force_inline proc(heap: ^IndexHeap, i: int) -> int {
-	return heap.positions[right_child_offset(i)]
-}
-
-@(private = "file")
-parent_offset :: #force_inline proc(i: int) -> int {
+parent :: #force_inline proc(i: int) -> int {
 	return (i - 1) / 2
-}
-
-@(private = "file")
-parent :: #force_inline proc(heap: ^IndexHeap, i: int) -> int {
-	return heap.positions[parent_offset(i)]
 }
 
 @(private = "file")
@@ -104,14 +89,14 @@ sift_down :: proc(h: ^IndexHeap, slot: int) {
 	n := len(h.items)
 	i := slot
 	for {
-		left_child_idx := left_child(h, i)
+		left_child_idx := left_child(i)
 		if left_child_idx >= n {
 			break
 		}
 
 		smallest := left_child_idx
 
-		right_child_idx := right_child(h, i)
+		right_child_idx := right_child(i)
 		if right_child_idx < n && h.key[h.items[right_child_idx]] < h.key[h.items[smallest]] {
 			smallest = right_child_idx
 		}
@@ -127,16 +112,10 @@ sift_down :: proc(h: ^IndexHeap, slot: int) {
 
 @(private = "file")
 bubble_up :: proc(h: ^IndexHeap, slot: int) {
-	n := len(h.items)
 	i := slot
 
-	for {
-		parent_idx := parent(h, i)
-		if parent_idx >= n {
-			break
-		}
-
-
+	for i > 0 {
+		parent_idx := parent(i)
 		if h.key[h.items[i]] >= h.key[h.items[parent_idx]] {
 			break
 		}
