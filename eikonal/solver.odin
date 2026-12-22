@@ -30,7 +30,7 @@ NodeState :: enum u8 {
 }
 
 Options :: struct {
-	connectivity:   Connectivity,
+	connectivity:   Connectivity, // fast marching only supports Face_Connectivity
 	max_iterations: uint,
 	order:          int, // fast marching only: 1 or 2, order of the upwind differences
 }
@@ -241,6 +241,16 @@ validate_options :: proc(s: ^Solver) -> SolverError {
 	   s.options.connectivity > .Vertex_Connectivity ||
 	   int(s.options.connectivity) > s.grid.ndim {
 		return .Invalid_Argument
+	}
+
+	if s.method == .Fast_Marching {
+		// the Godunov update only uses axis neighbours
+		if s.options.connectivity != .Face_Connectivity {
+			return .Invalid_Argument
+		}
+		if s.options.order < 1 || s.options.order > 2 {
+			return .Invalid_Argument
+		}
 	}
 
 	return .None
