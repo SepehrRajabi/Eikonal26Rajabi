@@ -94,8 +94,8 @@ solver_init :: proc(
 		solver_destroy(&s)
 	}
 
-	validate_options(&s) or_return
 	s.options = options
+	validate_options(&s) or_return
 
 	arrival_time_err := validate_arrival_time(&s, arrival_time)
 	if arrival_time_err != .None {
