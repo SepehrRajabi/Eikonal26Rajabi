@@ -118,9 +118,9 @@ With Wayland:
 
 ```sh
 docker run --rm --device /dev/dri \
-	-e XDG_SESSION_TYPE=wayland -e XDG_RUNTIME_DIR=/tmp -e WAYLAND_DISPLAY \
-	-v "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY:/tmp/$WAYLAND_DISPLAY" \
-	eikonal
+ -e XDG_SESSION_TYPE=wayland -e XDG_RUNTIME_DIR=/tmp -e WAYLAND_DISPLAY \
+ -v "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY:/tmp/$WAYLAND_DISPLAY" \
+ eikonal
 ```
 
 With X11:
@@ -128,8 +128,8 @@ With X11:
 ```sh
 xhost +local:
 docker run --rm --device /dev/dri \
-	-e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
-	eikonal
+ -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix \
+ eikonal
 xhost -local:
 ```
 
@@ -141,7 +141,7 @@ Containers have no direct access to the screen there.
 ## Controls
 
 | Input | Action |
-|---|---|
+| --- | --- |
 | Left drag | Use the selected tool on the map |
 | Right drag | Erase |
 | `1` to `4` | Select an algorithm |
