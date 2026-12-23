@@ -193,6 +193,9 @@ GitLab runs the pipeline in [.gitlab-ci.yml](.gitlab-ci.yml) for every push:
 
 Both jobs use the same pinned versions as the Dockerfile.
 
+The GitHub mirror runs the same two jobs with [GitHub Actions](.github/workflows/ci.yml). The program
+can be downloaded there from the summary page of the run.
+
 ## Project Structure
 
 | File | Contents |

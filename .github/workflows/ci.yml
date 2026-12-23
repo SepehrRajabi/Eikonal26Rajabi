@@ -1,0 +1,54 @@
+# The same pipeline as in .gitlab-ci.yml, for the mirror on GitHub: run all tests, then
+# build the visualizer with the pinned versions from ci/install_toolchain.sh.
+name: CI
+
+# Every push to a branch or tag. Can also be started by hand from the Actions tab.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ODIN_ROOT: /opt/odin
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: debian:trixie-20261218-slim
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain
+        run: |
+          sh ci/install_toolchain.sh
+          echo "$ODIN_ROOT" >> "$GITHUB_PATH"
+      - run: odin version
+      - name: Run tests
+        run: odin test eikonal -out:/tmp/tests -define:ODIN_TEST_FANCY=false
+
+  # Only runs if the tests have passed.
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    container: debian:trixie-20261218-slim
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain
+        run: |
+          sh ci/install_toolchain.sh
+          echo "$ODIN_ROOT" >> "$GITHUB_PATH"
+      - run: odin version
+      - name: Build
+        run: |
+          mkdir -p out
+          odin build . -vet -o:speed -out:out/eikonal
+          cp ui/fonts/OFL.txt out/FiraSans-OFL.txt # the font is part of the program
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eikonal-linux-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 28

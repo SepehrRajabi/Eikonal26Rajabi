@@ -2,7 +2,7 @@
 # Install Odin, raylib and raygui on Debian 13 (amd64 or arm64). Must run as root.
 #
 # Odin has no stable release yet, so the compiler and the raylib/raygui versions that
-# belong to it are pinned here, for both the Dockerfile and the GitLab pipeline. To
+# belong to it are pinned here, for both the Dockerfile and the CI pipelines. To
 # upgrade, change them all together. Every download is verified by its checksum.
 set -eu
 
