@@ -37,12 +37,14 @@ Node :: struct {
 	state:        NodeState,
 	processed_at: uint, // epoch of the last update, or NEVER_PROCESSED
 	parent:       int, // predecessor on the fastest path or -1, only set by Dijkstra
+	locked:       bool, // skipped by fast sweeping, only used with Options.locking
 }
 
 Options :: struct {
 	connectivity:   Connectivity, // Dijkstra only, the other methods need Face_Connectivity
 	max_iterations: uint, // limit on accepted nodes, or on visited nodes for fast sweeping
 	order:          int, // of the upwind differences: 1 or 2, fast sweeping only supports 1
+	locking:        bool, // fast sweeping only: skip nodes that cannot have changed
 }
 
 @(private)
@@ -152,6 +154,9 @@ solver_init :: proc(
 	}
 
 	initiate_sources(&s) or_return
+	if method == .Fast_Sweeping && options.locking {
+		initiate_locks(&s)
+	}
 
 	return s, .None
 }

@@ -89,6 +89,7 @@ slider :: proc(p: ^Panel, label, value: cstring, v: ^f32, low, high: f32) {
 
 // One row per algorithm with its name and solve time. Clicking a row selects it.
 algorithm_table :: proc(p: ^Panel, app: ^App) {
+	HEIGHT :: 26
 	rl.GuiSetStyle(.TOGGLE, c.int(rl.GuiControlProperty.TEXT_ALIGNMENT), c.int(rl.GuiTextAlignment.TEXT_ALIGN_LEFT))
 	rl.GuiSetStyle(.TOGGLE, c.int(rl.GuiControlProperty.TEXT_PADDING), 10)
 	defer {
@@ -98,14 +99,14 @@ algorithm_table :: proc(p: ^Panel, app: ^App) {
 
 	for algorithm in Algorithm {
 		selected := algorithm == app.algorithm
-		rl.GuiToggle({PANEL_X, p.y, PANEL_WIDTH, ROW}, ALGORITHM_NAMES[algorithm], &selected)
+		rl.GuiToggle({PANEL_X, p.y, PANEL_WIDTH, HEIGHT}, ALGORITHM_NAMES[algorithm], &selected)
 		if selected do select_algorithm(app, algorithm)
 
 		value: cstring = "not run"
 		milliseconds, timed := app.timings[algorithm].?
 		if timed do value = fmt.ctprintf("%.2f ms", milliseconds)
-		text_right(p, value, PANEL_X + PANEL_WIDTH - 10, p.y + 7, timed ? TEXT_COLOR : MUTED_COLOR)
-		p.y += ROW + 4
+		text_right(p, value, PANEL_X + PANEL_WIDTH - 10, p.y + 4, timed ? TEXT_COLOR : MUTED_COLOR)
+		p.y += HEIGHT + 4
 	}
 }
 
@@ -186,7 +187,7 @@ draw_panel :: proc(app: ^App) {
 
 draw_path_status :: proc(p: ^Panel, app: ^App, run: ^Run) {
 	if run.solver.method == .Fast_Sweeping {
-		sweep := fmt.ctprintf("%d in %d sweeps", run.solver.iterations, run.solver.sweep + 1)
+		sweep := fmt.ctprintf("%d, sweep %d", run.solver.iterations, run.solver.sweep + 1)
 		field(p, "Nodes visited", sweep)
 	} else {
 		field(p, "Nodes accepted", fmt.ctprintf("%d", run.solver.iterations))

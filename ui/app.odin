@@ -26,14 +26,16 @@ Algorithm :: enum {
 	FMM_1,
 	FMM_2,
 	FSM,
+	FSM_Locking,
 }
 
 ALGORITHM_NAMES := [Algorithm]cstring {
-	.Dijkstra_4 = "Dijkstra, 4 neighbours",
-	.Dijkstra_8 = "Dijkstra, 8 neighbours",
-	.FMM_1      = "Fast marching, order 1",
-	.FMM_2      = "Fast marching, order 2",
-	.FSM        = "Fast sweeping, order 1",
+	.Dijkstra_4  = "Dijkstra, 4 neighbours",
+	.Dijkstra_8  = "Dijkstra, 8 neighbours",
+	.FMM_1       = "Fast marching, order 1",
+	.FMM_2       = "Fast marching, order 2",
+	.FSM         = "Fast sweeping, order 1",
+	.FSM_Locking = "Fast sweeping, locking",
 }
 
 // The order of these enums matches the labels of their toggle groups.

@@ -25,8 +25,9 @@ make_solver :: proc(app: ^App, algorithm: Algorithm) -> eikonal.Solver {
 	case .FMM_1:
 	case .FMM_2:
 		options.order = 2
-	case .FSM:
+	case .FSM, .FSM_Locking:
 		method = .Fast_Sweeping
+		options.locking = algorithm == .FSM_Locking
 		options.max_iterations = max(uint) // every sweep visits all nodes
 	}
 

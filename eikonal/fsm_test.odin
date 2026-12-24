@@ -3,7 +3,8 @@ package eikonal
 import "core:math/rand"
 import "core:testing"
 
-// Both methods solve the same equations, so they have to agree on any map.
+// Fast sweeping, with and without locking, solves the same equations as fast marching, so
+// they have to agree on any map.
 @(test)
 fsm_matches_first_order_fmm :: proc(t: ^testing.T) {
 	Case :: struct {
@@ -31,14 +32,19 @@ fsm_matches_first_order_fmm :: proc(t: ^testing.T) {
 			// sources with different initial times, some possibly inside walls
 			for k in 0 ..< 3 do arrival_time[rand.int_max(grid.count)] = f64(k)
 
-			solvers: [2]Solver
+			solvers: [3]Solver
 			defer for &s in solvers do solver_destroy(&s)
-			for method, i in ([2]Method{.Fast_Marching, .Fast_Sweeping}) {
+			for method, i in ([3]Method{.Fast_Marching, .Fast_Sweeping, .Fast_Sweeping}) {
 				err: SolverError
 				solvers[i], err = solver_init(
 					grid,
 					method,
-					{connectivity = .Face_Connectivity, max_iterations = max(uint), order = 1},
+					{
+						connectivity = .Face_Connectivity,
+						max_iterations = max(uint),
+						order = 1,
+						locking = i == 2,
+					},
 					slowness,
 					arrival_time,
 				)
@@ -47,16 +53,18 @@ fsm_matches_first_order_fmm :: proc(t: ^testing.T) {
 				testing.expect(t, solvers[i].converged)
 			}
 
-			marching, sweeping := solvers[0].nodes, solvers[1].nodes
-			for i in 0 ..< grid.count {
-				expected, actual := marching[i].arrival_time, sweeping[i].arrival_time
-				testing.expectf(
-					t,
-					expected == actual || abs(expected - actual) <= 1e-9 * expected,
-					"%v, walls %v, node %d: got %v, expected %v",
-					c.shape, wall_fraction, i, actual, expected,
-				)
-				testing.expect_value(t, sweeping[i].state, marching[i].state)
+			marching := solvers[0].nodes
+			for &s in solvers[1:] {
+				for i in 0 ..< grid.count {
+					expected, actual := marching[i].arrival_time, s.nodes[i].arrival_time
+					testing.expectf(
+						t,
+						expected == actual || abs(expected - actual) <= 1e-9 * expected,
+						"%v, walls %v, locking %v, node %d: got %v, expected %v",
+						c.shape, wall_fraction, s.options.locking, i, actual, expected,
+					)
+					testing.expect_value(t, s.nodes[i].state, marching[i].state)
+				}
 			}
 		}
 	}

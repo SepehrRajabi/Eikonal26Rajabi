@@ -54,8 +54,8 @@ update_texture :: proc(app: ^App, run: ^Run) {
 	rl.UpdateTexture(run.texture, raw_data(app.pixels))
 }
 
-// A single view fills the whole area. While comparing, there are two rows of up to
-// three views with a caption above each of them.
+// A single view fills the whole area. While comparing, there are two rows of three
+// views with a caption above each of them.
 view_rectangle :: proc(app: ^App, algorithm: Algorithm) -> rl.Rectangle {
 	if !app.compare do return {MARGIN, MARGIN, VIEW_SIZE, VIEW_SIZE}
 	COLUMNS :: 3
