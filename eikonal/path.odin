@@ -12,10 +12,10 @@ STEP :: 0.5
 // Reconstruct the fastest path from node `from` back to the source that reached it.
 //
 // Dijkstra stores the predecessor of every node, so its path follows the grid. Fast
-// marching has no predecessors. Its path follows the steepest descent of the arrival
-// time instead and can pass between the nodes.
+// marching and fast sweeping have no predecessors. Their paths follow the steepest descent
+// of the arrival time instead and can pass between the nodes.
 //
-// `ok` is false if `from` has not been visited (yet). The caller owns `path`.
+// `ok` is false if the arrival time at `from` is not final (yet) or infinite. The caller owns `path`.
 solver_path :: proc(
 	s: ^Solver,
 	from: int,
@@ -107,7 +107,7 @@ descend :: proc(s: ^Solver, from: int, points: ^[dynamic]Point) -> bool {
 	return false
 }
 
-// Sources are the only visited nodes that fast marching never updated.
+// Sources are the only visited nodes that were never updated.
 @(private = "file")
 is_source :: proc(s: ^Solver, node: int) -> bool {
 	return s.nodes[node].state == .Visited && s.nodes[node].processed_at == NEVER_PROCESSED

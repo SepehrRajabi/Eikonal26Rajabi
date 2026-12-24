@@ -27,7 +27,7 @@ solve :: proc(
 	s, err := solver_init(
 		grid,
 		method,
-		{connectivity = .Face_Connectivity, max_iterations = uint(grid.count) + 1, order = order},
+		{connectivity = .Face_Connectivity, max_iterations = max(uint), order = order},
 		slowness,
 		arrival_time,
 	)
@@ -115,8 +115,8 @@ path_goes_around_walls :: proc(t: ^testing.T) {
 	for i in 0 ..< N - 5 do append(&walls, i * N + N / 2)
 	for i in 0 ..= 3 do append(&walls, 3 * N + i, i * N + 3)
 
-	for method in ([2]Method{.Dijkstra, .Fast_Marching}) {
-		for order in 1 ..= 2 {
+	for method in ([3]Method{.Dijkstra, .Fast_Marching, .Fast_Sweeping}) {
+		for order in 1 ..= (method == .Fast_Marching ? 2 : 1) {
 			source := 10 * N + 5
 			s := solve(t, {N, N}, {1, 1}, source, method, order, walls[:])
 			defer solver_destroy(&s)
@@ -132,7 +132,7 @@ path_goes_around_walls :: proc(t: ^testing.T) {
 						testing.expect(t, s.nodes[index_of(&s.grid, c)].slowness < INF)
 					}
 				}
-				if ok && method == .Fast_Marching {
+				if ok && method != .Dijkstra {
 					testing.expect(t, path_length(s.grid, path) <= 1.05 * s.nodes[node].arrival_time + 1)
 				}
 			}

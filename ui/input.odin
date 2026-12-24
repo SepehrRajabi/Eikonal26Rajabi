@@ -25,6 +25,8 @@ handle_keys :: proc(app: ^App) {
 		select_algorithm(app, .FMM_1)
 	case .FOUR:
 		select_algorithm(app, .FMM_2)
+	case .FIVE:
+		select_algorithm(app, .FSM)
 	case .P:
 		app.show_path = !app.show_path
 	case .C:

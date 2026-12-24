@@ -185,13 +185,18 @@ draw_panel :: proc(app: ^App) {
 }
 
 draw_path_status :: proc(p: ^Panel, app: ^App, run: ^Run) {
-	field(p, "Nodes accepted", fmt.ctprintf("%d", run.solver.iterations))
+	if run.solver.method == .Fast_Sweeping {
+		sweep := fmt.ctprintf("%d in %d sweeps", run.solver.iterations, run.solver.sweep + 1)
+		field(p, "Nodes visited", sweep)
+	} else {
+		field(p, "Nodes accepted", fmt.ctprintf("%d", run.solver.iterations))
+	}
 	if run.path != nil {
 		t := run.solver.nodes[app.destination].arrival_time
 		length := path_length(run.path, app.n)
 		field(p, "Path", fmt.ctprintf("time %.4f, length %.4f", t, length))
 	} else {
-		field(p, "Path", run.solver.done ? "destination unreachable" : "not reached yet")
+		field(p, "Path", missing_path(app, run))
 	}
 }
 

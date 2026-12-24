@@ -2,21 +2,23 @@ package eikonal
 
 import "core:math"
 
-// Godunov upwind update of node j (multi-index cn) from its Visited axis neighbours.
+// Godunov upwind update of node j (multi-index cn) from its axis neighbours. Only those
+// whose state is in `usable` are taken into account.
 //
 // Along each axis the one-sided difference towards the smaller neighbour has the
 // form sqrt(w) * (t - a), where
 //   first order:  a = t1,               w = 1 / h^2
 //   second order: a = (4 * t1 - t2) / 3, w = 9 / (4 * h^2)
 // so the discrete eikonal equation is sum_d w_d * max(t - a_d, 0)^2 = slowness^2.
-// The second-order stencil is only used where t2 is Visited and t2 <= t1.
+// The second-order stencil is only used where t2 is usable and t2 <= t1.
 //
-// Returns INF if no neighbour has been visited.
+// Returns INF if no neighbour is usable.
 local_update :: proc(
 	grid: Grid,
 	nodes: #soa[]Node,
 	j: int,
 	cn: [MAX_ALLOWED_DIMENSIONS]int,
+	usable: bit_set[NodeState],
 	order: int,
 ) -> (
 	t: f64,
@@ -28,7 +30,7 @@ local_update :: proc(
 	n := 0
 
 	for d in 0 ..< grid.ndim {
-		// upwind neighbour: the smaller of the two visited ones along this axis
+		// upwind neighbour: the smaller of the two usable ones along this axis
 		t1 := INF
 		upwind_side := 0
 		for side in FACE_OFFSETS {
@@ -37,7 +39,7 @@ local_update :: proc(
 			if !in_bounds(neighbour, d, grid) do continue
 
 			k := j + side * grid.stride[d]
-			if nodes[k].state == .Visited && nodes[k].arrival_time < t1 {
+			if nodes[k].state in usable && nodes[k].arrival_time < t1 {
 				t1 = nodes[k].arrival_time
 				upwind_side = side
 			}
@@ -52,7 +54,7 @@ local_update :: proc(
 			second[d] += 2 * upwind_side
 			if in_bounds(second, d, grid) {
 				k := j + 2 * upwind_side * grid.stride[d]
-				if nodes[k].state == .Visited && nodes[k].arrival_time <= t1 {
+				if nodes[k].state in usable && nodes[k].arrival_time <= t1 {
 					term = {(4 * t1 - nodes[k].arrival_time) / 3, 9 / (4 * h * h)}
 				}
 			}
@@ -123,7 +125,14 @@ fmm_iterate :: proc(s: ^Solver) -> SolverError {
 				if node.state == .Candidate && node.processed_at == NEVER_PROCESSED {
 					continue
 				}
-				t := local_update(s.grid, s.nodes, j, candidate_neighbour, s.options.order)
+				t := local_update(
+					s.grid,
+					s.nodes,
+					j,
+					candidate_neighbour,
+					{.Visited},
+					s.options.order,
+				)
 				if t < node.arrival_time {
 					node.arrival_time = t
 					node.state = .Candidate

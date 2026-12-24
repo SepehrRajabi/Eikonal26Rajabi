@@ -5,7 +5,7 @@ import "core:math"
 import "../eikonal"
 import rl "vendor:raylib"
 
-CAPTION :: 24 // height of the caption above a view
+CAPTION :: 46 // height of the two-line caption above a view
 CONTOUR_COUNT :: 20
 WALL_COLOR :: rl.Color{12, 12, 16, 255}
 FRONT_COLOR :: rl.Color{255, 140, 40, 255}
@@ -36,12 +36,14 @@ viridis :: proc(t: f64) -> rl.Color {
 
 update_texture :: proc(app: ^App, run: ^Run) {
 	scale := max_time(app)
+	// while sweeping, all reached nodes are candidates
+	has_front := app.show_front && run.solver.method != .Fast_Sweeping
 	for &pixel, i in app.pixels {
 		t := run.solver.nodes[i].arrival_time
 		switch {
 		case app.slowness[i] >= INF:
 			pixel = WALL_COLOR
-		case app.show_front && run.solver.nodes[i].state == .Candidate:
+		case has_front && run.solver.nodes[i].state == .Candidate:
 			pixel = FRONT_COLOR
 		case t >= INF:
 			pixel = {70, 73, 86, 255}
@@ -52,15 +54,17 @@ update_texture :: proc(app: ^App, run: ^Run) {
 	rl.UpdateTexture(run.texture, raw_data(app.pixels))
 }
 
-// A single view fills the whole area. While comparing, there are two rows of two views
-// with a caption above each of them.
+// A single view fills the whole area. While comparing, there are two rows of up to
+// three views with a caption above each of them.
 view_rectangle :: proc(app: ^App, algorithm: Algorithm) -> rl.Rectangle {
 	if !app.compare do return {MARGIN, MARGIN, VIEW_SIZE, VIEW_SIZE}
-	SMALL :: 362
-	column, row := f32(int(algorithm) % 2), f32(int(algorithm) / 2)
+	COLUMNS :: 3
+	SPACE :: 15
+	SMALL :: (VIEW_SIZE - (COLUMNS - 1) * SPACE) / COLUMNS
+	column, row := f32(int(algorithm) % COLUMNS), f32(int(algorithm) / COLUMNS)
 	return {
-		MARGIN + column * (VIEW_SIZE - SMALL),
-		MARGIN + CAPTION + row * (VIEW_SIZE - SMALL - CAPTION),
+		MARGIN + column * (SMALL + SPACE),
+		MARGIN + CAPTION + row * (SMALL + CAPTION + 2 * SPACE),
 		SMALL,
 		SMALL,
 	}
@@ -109,18 +113,28 @@ draw_caption :: proc(app: ^App, run: ^Run, algorithm: Algorithm, view: rl.Rectan
 	color := selected ? rl.WHITE : MUTED_COLOR
 	rl.DrawTextEx(app.font, ALGORITHM_NAMES[algorithm], {view.x, y}, TEXT_SIZE, 0, color)
 
-	value: cstring = run.solver.done ? "unreachable" : "not reached yet"
+	value := missing_path(app, run)
 	if run.path != nil {
 		t := run.solver.nodes[app.destination].arrival_time
 		value = fmt.ctprintf("time %.4f, length %.4f", t, path_length(run.path, app.n))
 	}
-	width := rl.MeasureTextEx(app.font, value, TEXT_SIZE, 0).x
-	rl.DrawTextEx(app.font, value, {view.x + view.width - width, y}, TEXT_SIZE, 0, color)
+	rl.DrawTextEx(app.font, value, {view.x, y + 21}, TEXT_SIZE, 0, color)
 
 	if selected {
 		outline := rl.Rectangle{view.x - 3, view.y - 3, view.width + 6, view.height + 6}
 		rl.DrawRectangleLinesEx(outline, 3, {127, 156, 240, 255})
 	}
+}
+
+// Why there is no path from the destination.
+missing_path :: proc(app: ^App, run: ^Run) -> cstring {
+	switch {
+	case run.solver.done:
+		return "unreachable"
+	case run.solver.nodes[app.destination].state == .Candidate:
+		return "not final yet"
+	}
+	return "not reached yet"
 }
 
 // Lines and markers shrink with the view, but stay large enough to be seen.

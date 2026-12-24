@@ -109,19 +109,25 @@ fmm_respects_walls :: proc(t: ^testing.T) {
 }
 
 @(test)
-fmm_rejects_bad_options :: proc(t: ^testing.T) {
+upwind_methods_reject_bad_options :: proc(t: ^testing.T) {
 	grid, _ := make_grid({2, 2}, {1, 1})
 	slowness := []f64{1, 1, 1, 1}
 	arrival_time := []f64{0, INF, INF, INF}
-	bad_options := []Options {
-		{connectivity = .Face_Connectivity, max_iterations = 10, order = 0},
-		{connectivity = .Face_Connectivity, max_iterations = 10, order = 3},
-		{connectivity = .Edge_Connectivity, max_iterations = 10, order = 1},
+	for method in ([2]Method{.Fast_Marching, .Fast_Sweeping}) {
+		bad_options := []Options {
+			{connectivity = .Face_Connectivity, max_iterations = 10, order = 0},
+			{connectivity = .Face_Connectivity, max_iterations = 10, order = 3},
+			{connectivity = .Edge_Connectivity, max_iterations = 10, order = 1},
+		}
+		for options in bad_options {
+			_, err := solver_init(grid, method, options, slowness, arrival_time)
+			testing.expect_value(t, err, SolverError.Invalid_Argument)
+		}
 	}
-	for options in bad_options {
-		_, err := solver_init(grid, .Fast_Marching, options, slowness, arrival_time)
-		testing.expect_value(t, err, SolverError.Invalid_Argument)
-	}
+	// second order is only available for fast marching
+	options := Options{connectivity = .Face_Connectivity, max_iterations = 10, order = 2}
+	_, err := solver_init(grid, .Fast_Sweeping, options, slowness, arrival_time)
+	testing.expect_value(t, err, SolverError.Invalid_Argument)
 }
 
 @(test)

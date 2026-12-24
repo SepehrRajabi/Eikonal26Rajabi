@@ -25,6 +25,9 @@ make_solver :: proc(app: ^App, algorithm: Algorithm) -> eikonal.Solver {
 	case .FMM_1:
 	case .FMM_2:
 		options.order = 2
+	case .FSM:
+		method = .Fast_Sweeping
+		options.max_iterations = max(uint) // every sweep visits all nodes
 	}
 
 	arrival_time := make([]f64, grid.count)
@@ -117,7 +120,7 @@ toggle_compare :: proc(app: ^App) {
 	app.compare = !app.compare
 	if app.compare {
 		selected := &app.runs[app.algorithm].solver
-		count := selected.done ? uint(selected.grid.count) + 1 : selected.iterations
+		count := selected.done ? max(uint) : selected.iterations
 		for algorithm in Algorithm {
 			if algorithm == app.algorithm do continue
 			start_run(app, algorithm)
@@ -135,7 +138,7 @@ time_all :: proc(app: ^App) {
 	}
 }
 
-// Advance every active algorithm by the same number of nodes.
+// Advance every active algorithm by the same number of accepted or visited nodes.
 step :: proc(app: ^App, count: uint) {
 	for algorithm in Algorithm {
 		if is_active(app, algorithm) do step_run(app, algorithm, count)

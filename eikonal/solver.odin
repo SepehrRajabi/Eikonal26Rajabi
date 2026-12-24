@@ -25,7 +25,7 @@ Connectivity :: enum i32 {
 
 NodeState :: enum u8 {
 	Visited, // Node has been processed and its value is final
-	Candidate, // Node is in the heap and its value may change
+	Candidate, // Node has a value that may still change; in the heap if the method uses one
 	Far, // Node has not been processed yet
 }
 
@@ -40,9 +40,9 @@ Node :: struct {
 }
 
 Options :: struct {
-	connectivity:   Connectivity, // fast marching only supports Face_Connectivity
-	max_iterations: uint,
-	order:          int, // fast marching only: 1 or 2, order of the upwind differences
+	connectivity:   Connectivity, // Dijkstra only, the other methods need Face_Connectivity
+	max_iterations: uint, // limit on accepted nodes, or on visited nodes for fast sweeping
+	order:          int, // of the upwind differences: 1 or 2, fast sweeping only supports 1
 }
 
 @(private)
@@ -67,8 +67,13 @@ Solver :: struct {
 
 	// solver state
 	nodes:             #soa[]Node,
-	heap:              IndexHeap, // ordered by nodes.arrival_time
+	heap:              IndexHeap, // ordered by nodes.arrival_time, not used by fast sweeping
 	allocator:         runtime.Allocator,
+
+	// fast sweeping only
+	sweep:             uint, // number of completed sweeps
+	sweep_position:    int, // number of nodes visited in the current sweep
+	sweep_changed:     bool, // whether the current sweep has changed any node
 
 	// extra fields for bookkeeping
 	iterations:        uint,
@@ -134,11 +139,13 @@ solver_init :: proc(
 		}
 	}
 
-	heap, herr := heap_init(s.nodes.arrival_time, allocator)
-	if herr != nil {
-		return s, .Runtime_Error
+	if method != .Fast_Sweeping {
+		heap, herr := heap_init(s.nodes.arrival_time, allocator)
+		if herr != nil {
+			return s, .Runtime_Error
+		}
+		s.heap = heap
 	}
-	s.heap = heap
 
 	if method == .Dijkstra {
 		calculate_offsets(&s)
@@ -160,7 +167,7 @@ solver_iterate :: proc(s: ^Solver) -> SolverError {
 	case .Fast_Marching:
 		fmm_iterate(s) or_return
 	case .Fast_Sweeping:
-	// fast_sweeping_iterate(s) or_return
+		fsm_iterate(s) or_return
 	}
 
 	s.iterations += 1
@@ -172,7 +179,8 @@ solver_iterate :: proc(s: ^Solver) -> SolverError {
 	return .None
 }
 
-// Accept at most `count` further nodes, so a front can be shown while it advances.
+// Accept at most `count` further nodes, so a front can be shown while it advances. Fast
+// sweeping visits that many nodes instead.
 // Unlike solver_iterate this never gives up: s.done is only set once the solve is
 // complete.
 solver_step :: proc(s: ^Solver, count: uint) -> SolverError {
@@ -186,7 +194,7 @@ solver_step :: proc(s: ^Solver, count: uint) -> SolverError {
 	case .Fast_Marching:
 		return fmm_iterate(s)
 	case .Fast_Sweeping:
-		return .Invalid_Method // not implemented yet
+		return fsm_iterate(s)
 	}
 	return .Invalid_Method
 }
@@ -220,7 +228,8 @@ validate_arrival_time :: proc(s: ^Solver, arrival_time: []f64) -> SolverError {
 	return .None
 }
 
-// Queue every node with a finite initial arrival time. Sources inside walls are discarded.
+// Queue every node with a finite initial arrival time. Fast sweeping has no queue and marks
+// them as final. Sources inside walls are discarded.
 @(private)
 initiate_sources :: proc(s: ^Solver) -> SolverError {
 	for i in 0 ..< s.grid.count {
@@ -228,7 +237,12 @@ initiate_sources :: proc(s: ^Solver) -> SolverError {
 		if node.slowness >= INF {
 			node.arrival_time = INF
 		}
-		if node.arrival_time < INF {
+		if node.arrival_time >= INF {
+			continue
+		}
+		if s.method == .Fast_Sweeping {
+			node.state = .Visited
+		} else {
 			node.state = .Candidate
 			if heap_push_or_decrease(&s.heap, i) != nil {
 				return .Out_Of_Memory
@@ -249,12 +263,13 @@ validate_options :: proc(s: ^Solver) -> SolverError {
 		return .Invalid_Argument
 	}
 
-	if s.method == .Fast_Marching {
+	if s.method != .Dijkstra {
 		// the Godunov update only uses axis neighbours
 		if s.options.connectivity != .Face_Connectivity {
 			return .Invalid_Argument
 		}
-		if s.options.order < 1 || s.options.order > 2 {
+		max_order := s.method == .Fast_Marching ? 2 : 1
+		if s.options.order < 1 || s.options.order > max_order {
 			return .Invalid_Argument
 		}
 	}
