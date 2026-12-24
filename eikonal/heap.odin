@@ -7,12 +7,22 @@ HeapError :: enum i32 {
 	Out_Of_Memory = 1,
 }
 
+@(private)
+HeapItem :: struct {
+	key:  f64,
+	node: int,
+}
+
 // Index_Heap is a binary min-heap of grid node indices ordered by an
 // external key array (the current arrival times). It supports decrease-key
 // in O(log n) through a position table, which is exactly what the fast
 // marching method and Dijkstra's algorithm need for their narrow band.
+//
+// Every item carries a copy of its key, so that sifting only reads memory of the heap
+// itself. The copy is refreshed by heap_push_or_decrease, which therefore has to be
+// called whenever the key of a queued node has decreased.
 IndexHeap :: struct {
-	items:     [dynamic]int, // heap-ordered node indices
+	items:     [dynamic]HeapItem, // in heap order
 	positions: []int, // pos[node] = slot in items, or -1 if absent
 	key:       []f64, // keys, indexed by node
 }
@@ -37,7 +47,7 @@ heap_init :: proc(
 		p = -1
 	}
 
-	heap.items, err = make([dynamic]int, 0, 64, allocator)
+	heap.items, err = make([dynamic]HeapItem, 0, 64, allocator)
 	if err != nil {
 		delete(heap.positions, allocator)
 		return {}, .Out_Of_Memory
@@ -80,8 +90,8 @@ parent :: #force_inline proc(i: int) -> int {
 heap_swap :: #force_inline proc(h: ^IndexHeap, i, j: int) {
 	new_i, new_j := h.items[i], h.items[j]
 	h.items[i], h.items[j] = new_j, new_i
-	h.positions[new_j] = i
-	h.positions[new_i] = j
+	h.positions[new_j.node] = i
+	h.positions[new_i.node] = j
 }
 
 @(private = "file")
@@ -97,11 +107,11 @@ sift_down :: proc(h: ^IndexHeap, slot: int) {
 		smallest := left_child_idx
 
 		right_child_idx := right_child(i)
-		if right_child_idx < n && h.key[h.items[right_child_idx]] < h.key[h.items[smallest]] {
+		if right_child_idx < n && h.items[right_child_idx].key < h.items[smallest].key {
 			smallest = right_child_idx
 		}
 
-		if h.key[h.items[smallest]] >= h.key[h.items[i]] {
+		if h.items[smallest].key >= h.items[i].key {
 			break
 		}
 
@@ -116,7 +126,7 @@ bubble_up :: proc(h: ^IndexHeap, slot: int) {
 
 	for i > 0 {
 		parent_idx := parent(i)
-		if h.key[h.items[i]] >= h.key[h.items[parent_idx]] {
+		if h.items[i].key >= h.items[parent_idx].key {
 			break
 		}
 
@@ -127,7 +137,7 @@ bubble_up :: proc(h: ^IndexHeap, slot: int) {
 
 // Remove and return the node with the smallest key. The heap must be non-empty.
 heap_pop :: proc(h: ^IndexHeap) -> int {
-	top := h.items[0]
+	top := h.items[0].node
 	last := len(h.items) - 1
 	if last > 0 {
 		heap_swap(h, 0, last)
@@ -142,12 +152,13 @@ heap_pop :: proc(h: ^IndexHeap) -> int {
 
 // Insert a node, or restore heap order if its key decreased.
 heap_push_or_decrease :: proc(h: ^IndexHeap, node: int) -> HeapError {
-	if h.positions[node] >= 0 {
-		bubble_up(h, h.positions[node])
+	if slot := h.positions[node]; slot >= 0 {
+		h.items[slot].key = h.key[node]
+		bubble_up(h, slot)
 		return .None
 	}
 
-	if _, err := append(&h.items, node); err != nil {
+	if _, err := append(&h.items, HeapItem{h.key[node], node}); err != nil {
 		return .Out_Of_Memory
 	}
 
