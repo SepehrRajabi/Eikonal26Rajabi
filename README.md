@@ -1,7 +1,7 @@
 # Eikonal Equation Visualization
 
 ---
-Scientific Computing Advanced Extensions Project Winter Semester 2026/2027
+Scientific Computing (Advanced Extensions) Project Winter Semester 2026/2027 Uni Göttingen.
 This project can be seen as the spiritual successor to my [Path-Finding-Visualizer](https://github.com/SepehrRajabi/Path-Finding-Visualizer)
 
 ## Table of Contents
@@ -16,6 +16,7 @@ This project can be seen as the spiritual successor to my [Path-Finding-Visualiz
 - [Continuous Integration](#continuous-integration)
 - [Project Structure](#project-structure)
 - [Using the Solver](#using-the-solver)
+- [AI Usage Acknowledgment](#ai-usage-acknowledgment)
 
 ## Screenshots
 
@@ -233,27 +234,29 @@ main :: proc() {
    assert(grid_err == .None)
 
    slowness := make([]f64, grid.count)
+   defer delete(slowness)
    slice.fill(slowness, 1)
 
    // sources have a finite arrival time, all other nodes start at infinity
    arrival_time := make([]f64, grid.count)
+   defer delete(arrival_time)
    slice.fill(arrival_time, eikonal.INF)
    arrival_time[eikonal.index_of(&grid, {50, 50, 0})] = 0
 
-   // the solver takes ownership of slowness and arrival_time
+   // the solver works on its own copy of slowness and arrival_time
    solver, err := eikonal.solver_init(
-   grid,
-   .Fast_Marching,
-   {connectivity = .Face_Connectivity, max_iterations = uint(grid.count) + 1, order = 2},
-   slowness,
-   arrival_time,
+      grid,
+      .Fast_Marching,
+      {connectivity = .Face_Connectivity, max_iterations = uint(grid.count) + 1, order = 2},
+      slowness,
+      arrival_time,
    )
    assert(err == .None)
    defer eikonal.solver_destroy(&solver)
 
    err = eikonal.solver_run(&solver)
    assert(err == .None)
-   fmt.println(solver.arrival_time[eikonal.index_of(&grid, {50, 100, 0})]) // about 0.5
+   fmt.println(solver.nodes[eikonal.index_of(&grid, {50, 100, 0})].arrival_time) // about 0.5
 }
 ```
 
