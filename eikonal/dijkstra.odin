@@ -53,7 +53,8 @@ dijkstra_iterate :: proc(s: ^Solver) -> SolverError {
 
 		// get the node with the smallest key and mark it as visited
 		candidate_node_idx := heap_pop(&s.heap)
-		s.state[candidate_node_idx] = .Visited
+		candidate := &s.nodes[candidate_node_idx]
+		candidate.state = .Visited
 
 		// record the epoch at which this node was accepted, if requested
 		if s.accepted_at != nil {
@@ -63,7 +64,7 @@ dijkstra_iterate :: proc(s: ^Solver) -> SolverError {
 		s.iterations += 1
 
 		// continue if the source was placed inside a wall
-		if s.slowness[candidate_node_idx] >= INF {
+		if candidate.slowness >= INF {
 			continue
 		}
 
@@ -84,23 +85,24 @@ dijkstra_iterate :: proc(s: ^Solver) -> SolverError {
 			}
 
 			j := index_of(&s.grid, neighbour_coords)
-			if s.state[j] == .Visited {
+			node := &s.nodes[j]
+			if node.state == .Visited {
 				continue
 			}
 
-			if s.slowness[j] >= INF {
+			if node.slowness >= INF {
 				continue
 			}
 
 			t :=
-				s.arrival_time[candidate_node_idx] +
-				neighbour.length * 0.5 * (s.slowness[candidate_node_idx] + s.slowness[j])
+				candidate.arrival_time +
+				neighbour.length * 0.5 * (candidate.slowness + node.slowness)
 
-			if t < s.arrival_time[j] {
-				s.arrival_time[j] = t
-				s.state[j] = .Candidate
-				s.parent[j] = candidate_node_idx
-				s.processed_at[j] = s.epoch
+			if t < node.arrival_time {
+				node.arrival_time = t
+				node.state = .Candidate
+				node.parent = candidate_node_idx
+				node.processed_at = s.epoch
 
 				err := heap_push_or_decrease(&s.heap, j)
 				if err != nil {

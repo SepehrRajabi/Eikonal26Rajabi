@@ -17,9 +17,11 @@ solve :: proc(
 ) -> Solver {
 	grid, _ := make_grid(shape, spacing)
 	slowness := make([]f64, grid.count)
+	defer delete(slowness)
 	slice.fill(slowness, 1)
 	for w in walls do slowness[w] = INF
 	arrival_time := make([]f64, grid.count)
+	defer delete(arrival_time)
 	slice.fill(arrival_time, INF)
 	arrival_time[source] = 0
 	s, err := solver_init(
@@ -96,7 +98,7 @@ fmm_path_is_straight :: proc(t: ^testing.T) {
 dijkstra_path_length_is_arrival_time :: proc(t: ^testing.T) {
 	s := solve(t, {20, 30}, {1, 2}, 215, .Dijkstra, 0)
 	defer solver_destroy(&s)
-	for time, node in s.arrival_time {
+	for time, node in s.nodes.arrival_time {
 		path, ok := solver_path(&s, node)
 		defer delete(path)
 		testing.expect(t, ok)
@@ -121,17 +123,17 @@ path_goes_around_walls :: proc(t: ^testing.T) {
 			for node in 0 ..< s.grid.count {
 				path, ok := solver_path(&s, node)
 				defer delete(path)
-				testing.expect_value(t, ok, s.arrival_time[node] < INF)
+				testing.expect_value(t, ok, s.nodes[node].arrival_time < INF)
 				for p, i in path {
 					// also check halfway to the next point
 					q := (p + path[min(i + 1, len(path) - 1)]) / 2
 					for r in ([2]Point{p, q}) {
 						c := [3]int{int(math.round(r.x)), int(math.round(r.y)), 0}
-						testing.expect(t, s.slowness[index_of(&s.grid, c)] < INF)
+						testing.expect(t, s.nodes[index_of(&s.grid, c)].slowness < INF)
 					}
 				}
 				if ok && method == .Fast_Marching {
-					testing.expect(t, path_length(s.grid, path) <= 1.05 * s.arrival_time[node] + 1)
+					testing.expect(t, path_length(s.grid, path) <= 1.05 * s.nodes[node].arrival_time + 1)
 				}
 			}
 			_, inside_box := solver_path(&s, 0)

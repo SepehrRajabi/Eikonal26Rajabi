@@ -38,8 +38,10 @@ solve_from_corner :: proc(
 	grid, gerr := make_grid(shape, spacing)
 	testing.expect_value(t, gerr, GridError.None)
 	slowness := make([]f64, grid.count)
+	defer delete(slowness)
 	slice.fill(slowness, 1)
 	arrival_time := make([]f64, grid.count)
+	defer delete(arrival_time)
 	slice.fill(arrival_time, INF)
 	arrival_time[0] = 0
 
@@ -67,7 +69,7 @@ dijkstra_matches_graph_distance :: proc(t: ^testing.T) {
 			s := solve_from_corner(t, shape, spacing[:len(shape)], connectivity)
 			defer solver_destroy(&s)
 			testing.expect_value(t, s.number_of_offsets, neighbours[i][k - 1])
-			for time, node in s.arrival_time {
+			for time, node in s.nodes.arrival_time {
 				expected := graph_distance(coords_of(&s.grid, node), connectivity)
 				testing.expectf(
 					t,
@@ -84,15 +86,15 @@ dijkstra_matches_graph_distance :: proc(t: ^testing.T) {
 dijkstra_uses_spacing_of_each_axis :: proc(t: ^testing.T) {
 	s := solve_from_corner(t, {5, 5}, {3, 4}, .Edge_Connectivity)
 	defer solver_destroy(&s)
-	testing.expect_value(t, s.arrival_time[index_of(&s.grid, {4, 0, 0})], 12)
-	testing.expect_value(t, s.arrival_time[index_of(&s.grid, {0, 4, 0})], 16)
-	testing.expect_value(t, s.arrival_time[index_of(&s.grid, {4, 4, 0})], 20)
+	testing.expect_value(t, s.nodes[index_of(&s.grid, {4, 0, 0})].arrival_time, 12)
+	testing.expect_value(t, s.nodes[index_of(&s.grid, {0, 4, 0})].arrival_time, 16)
+	testing.expect_value(t, s.nodes[index_of(&s.grid, {4, 4, 0})].arrival_time, 20)
 
 	// parents lead back to the source
 	node := index_of(&s.grid, {4, 4, 0})
 	steps := 0
-	for s.parent[node] != -1 && steps < s.grid.count {
-		node = s.parent[node]
+	for s.nodes[node].parent != -1 && steps < s.grid.count {
+		node = s.nodes[node].parent
 		steps += 1
 	}
 	testing.expect_value(t, node, 0)

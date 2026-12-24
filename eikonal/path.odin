@@ -24,11 +24,11 @@ solver_path :: proc(
 	path: []Point,
 	ok: bool,
 ) {
-	if s.state[from] != .Visited do return nil, false
+	if s.nodes[from].state != .Visited do return nil, false
 
 	points := make([dynamic]Point, allocator)
 	if s.method == .Dijkstra {
-		for node := from; node != -1; node = s.parent[node] {
+		for node := from; node != -1; node = s.nodes[node].parent {
 			append(&points, point_of(&s.grid, node))
 		}
 		ok = true
@@ -63,7 +63,7 @@ descend :: proc(s: ^Solver, from: int, points: ^[dynamic]Point) -> bool {
 	for d in 0 ..< g.ndim do min_spacing = min(min_spacing, g.spacing[d])
 
 	p := point_of(g, from)
-	t := s.arrival_time[from]
+	t := s.nodes[from].arrival_time
 	append(points, p)
 
 	// Every step lowers t, the limit is only a safeguard.
@@ -85,8 +85,8 @@ descend :: proc(s: ^Solver, from: int, points: ^[dynamic]Point) -> bool {
 				next[d] = clamp(next[d], 0, f64(g.shape[d] - 1))
 			}
 			next_t, _ := interpolate(s, next)
-			enough := 0.1 * STEP * min_spacing * s.slowness[node]
-			if s.state[nearest_node(g, next)] == .Visited && next_t < t && t - next_t >= enough {
+			enough := 0.1 * STEP * min_spacing * s.nodes[node].slowness
+			if s.nodes[nearest_node(g, next)].state == .Visited && next_t < t && t - next_t >= enough {
 				p, t = next, next_t
 				append(points, p)
 				continue
@@ -100,9 +100,9 @@ descend :: proc(s: ^Solver, from: int, points: ^[dynamic]Point) -> bool {
 			if next == -1 do return false
 			node = next
 			append(points, point_of(g, node))
-			if s.arrival_time[node] < t || is_source(s, node) do break
+			if s.nodes[node].arrival_time < t || is_source(s, node) do break
 		}
-		p, t = point_of(g, node), s.arrival_time[node]
+		p, t = point_of(g, node), s.nodes[node].arrival_time
 	}
 	return false
 }
@@ -110,7 +110,7 @@ descend :: proc(s: ^Solver, from: int, points: ^[dynamic]Point) -> bool {
 // Sources are the only visited nodes that fast marching never updated.
 @(private = "file")
 is_source :: proc(s: ^Solver, node: int) -> bool {
-	return s.state[node] == .Visited && s.processed_at[node] == NEVER_PROCESSED
+	return s.nodes[node].state == .Visited && s.nodes[node].processed_at == NEVER_PROCESSED
 }
 
 // A source at most one node away from p that is not later than t.
@@ -127,7 +127,7 @@ source_near :: proc(s: ^Solver, p: Point, t: f64) -> (source: int, found: bool) 
 			c[d] += side
 			if !in_bounds(c, d, g^) do continue
 			i := index_of(g, c)
-			if !is_source(s, i) || s.arrival_time[i] > t do continue
+			if !is_source(s, i) || s.nodes[i].arrival_time > t do continue
 
 			distance := 0.0
 			for e in 0 ..< g.ndim do distance += (p[e] - f64(c[e])) * (p[e] - f64(c[e]))
@@ -141,7 +141,7 @@ source_near :: proc(s: ^Solver, p: Point, t: f64) -> (source: int, found: bool) 
 @(private = "file")
 earliest_neighbour :: proc(s: ^Solver, node: int) -> int {
 	best := -1
-	t := s.arrival_time[node]
+	t := s.nodes[node].arrival_time
 	center := coords_of(&s.grid, node)
 	for d in 0 ..< s.grid.ndim {
 		for side in FACE_OFFSETS {
@@ -149,8 +149,8 @@ earliest_neighbour :: proc(s: ^Solver, node: int) -> int {
 			c[d] += side
 			if !in_bounds(c, d, s.grid) do continue
 			i := node + side * s.grid.stride[d]
-			if s.state[i] == .Visited && s.arrival_time[i] < t {
-				t = s.arrival_time[i]
+			if s.nodes[i].state == .Visited && s.nodes[i].arrival_time < t {
+				t = s.nodes[i].arrival_time
 				best = i
 			}
 		}
@@ -175,10 +175,10 @@ interpolate :: proc(s: ^Solver, p: Point) -> (t: f64, direction: Point) {
 			if weight == 0 || !in_bounds(c, d, g^) do continue corners
 		}
 		node := index_of(g, c)
-		if s.state[node] != .Visited do continue
+		if s.nodes[node].state != .Visited do continue
 
 		total += weight
-		t += weight * s.arrival_time[node]
+		t += weight * s.nodes[node].arrival_time
 		direction += weight * node_descent(s, node, c)
 	}
 	if total == 0 do return INF, {}
@@ -195,15 +195,15 @@ node_descent :: proc(
 	direction: Point,
 ) {
 	for d in 0 ..< s.grid.ndim {
-		earliest := s.arrival_time[node]
+		earliest := s.nodes[node].arrival_time
 		for side in FACE_OFFSETS {
 			c := center
 			c[d] += side
 			if !in_bounds(c, d, s.grid) do continue
 			i := node + side * s.grid.stride[d]
-			if s.state[i] == .Visited && s.arrival_time[i] < earliest {
-				earliest = s.arrival_time[i]
-				direction[d] = f64(side) * (s.arrival_time[node] - earliest) / s.grid.spacing[d]
+			if s.nodes[i].state == .Visited && s.nodes[i].arrival_time < earliest {
+				earliest = s.nodes[i].arrival_time
+				direction[d] = f64(side) * (s.nodes[node].arrival_time - earliest) / s.grid.spacing[d]
 			}
 		}
 	}

@@ -2,7 +2,6 @@ package ui
 
 import "core:fmt"
 import "core:math"
-import "core:slice"
 import "core:time"
 import "../eikonal"
 
@@ -28,12 +27,11 @@ make_solver :: proc(app: ^App, algorithm: Algorithm) -> eikonal.Solver {
 		options.order = 2
 	}
 
-	// the solver takes ownership of these two
-	slowness := slice.clone(app.slowness)
 	arrival_time := make([]f64, grid.count)
+	defer delete(arrival_time)
 	for &t, i in arrival_time do t = app.source[i] ? 0 : INF
 
-	solver, err := eikonal.solver_init(grid, method, options, slowness, arrival_time)
+	solver, err := eikonal.solver_init(grid, method, options, app.slowness, arrival_time)
 	fmt.assertf(err == .None, "solver_init failed: %v", err)
 	return solver
 }
@@ -98,7 +96,7 @@ start_run :: proc(app: ^App, algorithm: Algorithm) {
 	preview, run.measured = timed_solve(app, algorithm)
 	defer eikonal.solver_destroy(&preview)
 	run.max_time = 0
-	for t in preview.arrival_time {
+	for t in preview.nodes.arrival_time {
 		if t < INF do run.max_time = max(run.max_time, t)
 	}
 

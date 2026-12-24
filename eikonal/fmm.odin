@@ -14,11 +14,9 @@ import "core:math"
 // Returns INF if no neighbour has been visited.
 local_update :: proc(
 	grid: Grid,
-	arrival_time: []f64,
-	state: []NodeState,
+	nodes: #soa[]Node,
 	j: int,
 	cn: [MAX_ALLOWED_DIMENSIONS]int,
-	slowness: f64,
 	order: int,
 ) -> (
 	t: f64,
@@ -39,8 +37,8 @@ local_update :: proc(
 			if !in_bounds(neighbour, d, grid) do continue
 
 			k := j + side * grid.stride[d]
-			if state[k] == .Visited && arrival_time[k] < t1 {
-				t1 = arrival_time[k]
+			if nodes[k].state == .Visited && nodes[k].arrival_time < t1 {
+				t1 = nodes[k].arrival_time
 				upwind_side = side
 			}
 		}
@@ -54,8 +52,8 @@ local_update :: proc(
 			second[d] += 2 * upwind_side
 			if in_bounds(second, d, grid) {
 				k := j + 2 * upwind_side * grid.stride[d]
-				if state[k] == .Visited && arrival_time[k] <= t1 {
-					term = {(4 * t1 - arrival_time[k]) / 3, 9 / (4 * h * h)}
+				if nodes[k].state == .Visited && nodes[k].arrival_time <= t1 {
+					term = {(4 * t1 - nodes[k].arrival_time) / 3, 9 / (4 * h * h)}
 				}
 			}
 		}
@@ -76,7 +74,7 @@ local_update :: proc(
 	// upwind of the solution. Working relative to the smallest a avoids cancellation.
 	base := terms[0].a
 	t = INF
-	A, B, C := 0.0, 0.0, -slowness * slowness
+	A, B, C := 0.0, 0.0, -nodes[j].slowness * nodes[j].slowness
 	for term in terms[:n] {
 		if t <= term.a do break
 		a := term.a - base
@@ -100,7 +98,7 @@ fmm_iterate :: proc(s: ^Solver) -> SolverError {
 		}
 
 		candidate_node_idx := heap_pop(&s.heap)
-		s.state[candidate_node_idx] = .Visited
+		s.nodes[candidate_node_idx].state = .Visited
 
 		if s.accepted_at != nil {
 			s.accepted_at[candidate_node_idx] = s.epoch
@@ -116,27 +114,20 @@ fmm_iterate :: proc(s: ^Solver) -> SolverError {
 				if !in_bounds(candidate_neighbour, d, s.grid) do continue
 
 				j := candidate_node_idx + side * s.grid.stride[d]
-				if s.state[j] == .Visited || s.slowness[j] >= INF {
+				node := &s.nodes[j]
+				if node.state == .Visited || node.slowness >= INF {
 					continue
 				}
 				// Sources are boundary data and keep their prescribed value. They are the
 				// only queued nodes that were never updated.
-				if s.state[j] == .Candidate && s.processed_at[j] == NEVER_PROCESSED {
+				if node.state == .Candidate && node.processed_at == NEVER_PROCESSED {
 					continue
 				}
-				t := local_update(
-					s.grid,
-					s.arrival_time,
-					s.state,
-					j,
-					candidate_neighbour,
-					s.slowness[j],
-					s.options.order,
-				)
-				if t < s.arrival_time[j] {
-					s.arrival_time[j] = t
-					s.state[j] = .Candidate
-					s.processed_at[j] = s.epoch
+				t := local_update(s.grid, s.nodes, j, candidate_neighbour, s.options.order)
+				if t < node.arrival_time {
+					node.arrival_time = t
+					node.state = .Candidate
+					node.processed_at = s.epoch
 					err := heap_push_or_decrease(&s.heap, j)
 					if err != nil {
 						return .Runtime_Error

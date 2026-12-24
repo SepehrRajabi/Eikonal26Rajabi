@@ -37,11 +37,11 @@ viridis :: proc(t: f64) -> rl.Color {
 update_texture :: proc(app: ^App, run: ^Run) {
 	scale := max_time(app)
 	for &pixel, i in app.pixels {
-		t := run.solver.arrival_time[i]
+		t := run.solver.nodes[i].arrival_time
 		switch {
 		case app.slowness[i] >= INF:
 			pixel = WALL_COLOR
-		case app.show_front && run.solver.state[i] == .Candidate:
+		case app.show_front && run.solver.nodes[i].state == .Candidate:
 			pixel = FRONT_COLOR
 		case t >= INF:
 			pixel = {70, 73, 86, 255}
@@ -111,7 +111,7 @@ draw_caption :: proc(app: ^App, run: ^Run, algorithm: Algorithm, view: rl.Rectan
 
 	value: cstring = run.solver.done ? "unreachable" : "not reached yet"
 	if run.path != nil {
-		t := run.solver.arrival_time[app.destination]
+		t := run.solver.nodes[app.destination].arrival_time
 		value = fmt.ctprintf("time %.4f, length %.4f", t, path_length(run.path, app.n))
 	}
 	width := rl.MeasureTextEx(app.font, value, TEXT_SIZE, 0).x
@@ -205,7 +205,7 @@ draw_contours :: proc(app: ^App, run: ^Run, view: rl.Rectangle) {
 			times: [4]f64
 			low, high := INF, 0.0
 			for corner, k in corners {
-				t := run.solver.arrival_time[(row + corner[0]) * app.n + column + corner[1]]
+				t := run.solver.nodes[(row + corner[0]) * app.n + column + corner[1]].arrival_time
 				times[k] = t
 				low, high = min(low, t), max(high, t)
 			}

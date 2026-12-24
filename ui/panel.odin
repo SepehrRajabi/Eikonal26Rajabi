@@ -187,7 +187,7 @@ draw_panel :: proc(app: ^App) {
 draw_path_status :: proc(p: ^Panel, app: ^App, run: ^Run) {
 	field(p, "Nodes accepted", fmt.ctprintf("%d", run.solver.iterations))
 	if run.path != nil {
-		t := run.solver.arrival_time[app.destination]
+		t := run.solver.nodes[app.destination].arrival_time
 		length := path_length(run.path, app.n)
 		field(p, "Path", fmt.ctprintf("time %.4f, length %.4f", t, length))
 	} else {
@@ -197,7 +197,7 @@ draw_path_status :: proc(p: ^Panel, app: ^App, run: ^Run) {
 
 draw_node_status :: proc(p: ^Panel, app: ^App, run: ^Run, cell: [2]int) {
 	i := cell.y * app.n + cell.x
-	t := run.solver.arrival_time[i]
+	t := run.solver.nodes[i].arrival_time
 	value: cstring = "not reached yet"
 	if app.slowness[i] >= INF {
 		value = "wall"

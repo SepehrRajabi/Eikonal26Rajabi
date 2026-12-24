@@ -11,8 +11,10 @@ stepping_matches_full_run :: proc(t: ^testing.T) {
 		solvers: [2]Solver
 		for &s in solvers {
 			slowness := make([]f64, grid.count)
+			defer delete(slowness)
 			slice.fill(slowness, 1)
 			arrival_time := make([]f64, grid.count)
+			defer delete(arrival_time)
 			slice.fill(arrival_time, INF)
 			arrival_time[215] = 0
 			err: SolverError
@@ -37,6 +39,6 @@ stepping_matches_full_run :: proc(t: ^testing.T) {
 		}
 		testing.expect_value(t, steps, grid.count)
 		testing.expect_value(t, solvers[1].options.max_iterations, 1000)
-		testing.expect(t, slice.equal(solvers[0].arrival_time, solvers[1].arrival_time))
+		testing.expect(t, slice.equal(solvers[0].nodes.arrival_time, solvers[1].nodes.arrival_time))
 	}
 }

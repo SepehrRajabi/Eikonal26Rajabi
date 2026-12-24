@@ -29,6 +29,16 @@ NodeState :: enum u8 {
 	Far, // Node has not been processed yet
 }
 
+// Everything the solver stores for one node. Solver.nodes is an #soa slice, so every field
+// lies in memory as an array of its own and can be used as one, as in s.nodes.arrival_time.
+Node :: struct {
+	arrival_time: f64,
+	slowness:     f64,
+	state:        NodeState,
+	processed_at: uint, // epoch of the last update, or NEVER_PROCESSED
+	parent:       int, // predecessor on the fastest path or -1, only set by Dijkstra
+}
+
 Options :: struct {
 	connectivity:   Connectivity, // fast marching only supports Face_Connectivity
 	max_iterations: uint,
@@ -56,28 +66,21 @@ Solver :: struct {
 	number_of_offsets: uint,
 
 	// solver state
-	heap:              IndexHeap,
-	arrival_time:      []f64,
-	state:             []NodeState,
-	slowness:          []f64,
+	nodes:             #soa[]Node,
+	heap:              IndexHeap, // ordered by nodes.arrival_time
 	allocator:         runtime.Allocator,
-
-	// dijkstra-specific fields
-	parent:            []int, // parent node index for each node, used for path reconstruction
 
 	// extra fields for bookkeeping
 	iterations:        uint,
 	accepted_at:       []uint,
-	processed_at:      []uint,
 	epoch:             uint,
 	converged:         bool,
 	done:              bool,
 }
 
 // On entry arrival_time holds the initial condition: a finite value at every
-// source node and INF everywhere else. On success the solver takes ownership of
-// slowness and arrival_time, which must have been allocated with `allocator`;
-// on failure they still belong to the caller.
+// source node and INF everywhere else. The solver copies slowness and arrival_time,
+// so both still belong to the caller.
 solver_init :: proc(
 	grid: Grid,
 	method: Method,
@@ -118,35 +121,30 @@ solver_init :: proc(
 	s.done = false
 	s.converged = false
 
-	heap, herr := heap_init(arrival_time, allocator)
+	if s.nodes, merr = make(#soa[]Node, s.grid.count, allocator); merr != nil {
+		return s, .Out_Of_Memory
+	}
+	for i in 0 ..< s.grid.count {
+		s.nodes[i] = Node {
+			arrival_time = arrival_time[i],
+			slowness     = slowness[i],
+			state        = .Far,
+			processed_at = NEVER_PROCESSED,
+			parent       = -1,
+		}
+	}
+
+	heap, herr := heap_init(s.nodes.arrival_time, allocator)
 	if herr != nil {
 		return s, .Runtime_Error
 	}
 	s.heap = heap
 
-	if s.state, merr = make([]NodeState, s.grid.count, allocator); merr != nil {
-		return s, .Out_Of_Memory
-	}
-	if s.processed_at, merr = make([]uint, s.grid.count, allocator); merr != nil {
-		return s, .Out_Of_Memory
-	}
-
 	if method == .Dijkstra {
-		if s.parent, merr = make([]int, s.grid.count, allocator); merr != nil {
-			return s, .Out_Of_Memory
-		}
-		for &p in s.parent {
-			p = -1
-		}
 		calculate_offsets(&s)
 	}
 
-	initiate_process_time(&s)
-
-	initiate_sources(&s, arrival_time, slowness) or_return
-
-	s.arrival_time = arrival_time
-	s.slowness = slowness
+	initiate_sources(&s) or_return
 
 	return s, .None
 }
@@ -204,12 +202,8 @@ solver_run :: proc(s: ^Solver) -> SolverError {
 
 solver_destroy :: proc(s: ^Solver) {
 	heap_destroy(&s.heap, s.allocator)
-	delete(s.arrival_time, s.allocator)
-	delete(s.state, s.allocator)
-	delete(s.slowness, s.allocator)
+	delete(s.nodes, s.allocator)
 	delete(s.accepted_at, s.allocator)
-	delete(s.processed_at, s.allocator)
-	delete(s.parent, s.allocator)
 	s^ = {}
 }
 
@@ -228,27 +222,20 @@ validate_arrival_time :: proc(s: ^Solver, arrival_time: []f64) -> SolverError {
 
 // Queue every node with a finite initial arrival time. Sources inside walls are discarded.
 @(private)
-initiate_sources :: proc(s: ^Solver, arrival_time, slowness: []f64) -> SolverError {
-	for &t, i in arrival_time {
-		s.state[i] = .Far
-		if slowness[i] >= INF {
-			t = INF
+initiate_sources :: proc(s: ^Solver) -> SolverError {
+	for i in 0 ..< s.grid.count {
+		node := &s.nodes[i]
+		if node.slowness >= INF {
+			node.arrival_time = INF
 		}
-		if t < INF {
-			s.state[i] = .Candidate
+		if node.arrival_time < INF {
+			node.state = .Candidate
 			if heap_push_or_decrease(&s.heap, i) != nil {
 				return .Out_Of_Memory
 			}
 		}
 	}
 	return .None
-}
-
-initiate_process_time :: proc(s: ^Solver) {
-	// nothing has been processed yet
-	for &v in s.processed_at {
-		v = NEVER_PROCESSED
-	}
 }
 
 validate_options :: proc(s: ^Solver) -> SolverError {

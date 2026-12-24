@@ -15,10 +15,12 @@ distance_error :: proc(t: ^testing.T, shape: []int, order: int, radius: f64) -> 
 	testing.expect_value(t, gerr, GridError.None)
 
 	slowness := make([]f64, grid.count)
+	defer delete(slowness)
 	slice.fill(slowness, 1)
 	exact := make([]f64, grid.count)
 	defer delete(exact)
 	arrival_time := make([]f64, grid.count)
+	defer delete(arrival_time)
 	for &e, i in exact {
 		c := coords_of(&grid, i)
 		for d in 0 ..< grid.ndim {
@@ -42,7 +44,7 @@ distance_error :: proc(t: ^testing.T, shape: []int, order: int, radius: f64) -> 
 	testing.expect(t, s.converged)
 
 	worst := 0.0
-	for e, i in exact do worst = max(worst, abs(s.arrival_time[i] - e))
+	for e, i in exact do worst = max(worst, abs(s.nodes[i].arrival_time - e))
 	return worst
 }
 
@@ -74,7 +76,9 @@ fmm_respects_walls :: proc(t: ^testing.T) {
 	for open in ([2]bool{true, false}) {
 		grid, _ := make_grid({5, 5}, {1, 1})
 		slowness := make([]f64, grid.count)
+		defer delete(slowness)
 		arrival_time := make([]f64, grid.count)
+		defer delete(arrival_time)
 		slice.fill(slowness, 1)
 		slice.fill(arrival_time, INF)
 		for r in 0 ..< (open ? 4 : 5) do slowness[index_of(&grid, {r, 2, 0})] = INF
@@ -92,8 +96,9 @@ fmm_respects_walls :: proc(t: ^testing.T) {
 		defer solver_destroy(&s)
 		testing.expect_value(t, solver_run(&s), SolverError.None)
 
-		testing.expect(t, s.arrival_time[2] == INF)
-		behind := s.arrival_time[4]
+		testing.expect(t, s.nodes[2].arrival_time == INF)
+		testing.expect(t, arrival_time[2] == 0) // the input is copied, not changed
+		behind := s.nodes[4].arrival_time
 		if open {
 			// longer than the shortest path around the wall, shorter than the grid path
 			testing.expect(t, behind > 8 && behind <= 12)
