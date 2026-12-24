@@ -20,7 +20,7 @@ This project can be seen as the spiritual successor to my [Path-Finding-Visualiz
 
 ## Screenshots
 
-All four algorithms on the same map. Dijkstra can only follow the grid, while fast marching comes close
+Dijkstra and fast marching on the same map. Dijkstra can only follow the grid, while fast marching comes close
 to the true distance and finds a smooth path:
 
 ![Animated comparison of Dijkstra and fast marching around disc obstacles](docs/images/comparison.gif)
@@ -54,9 +54,15 @@ Walls have infinite slowness.
 | Dijkstra | Shortest paths along the edges of the grid | Does not vanish, paths can only follow the grid |
 | Fast marching, order 1 | Godunov upwind scheme | Shrinks like `h` |
 | Fast marching, order 2 | The same with second-order differences | Shrinks like `h²` |
+| Fast sweeping, order 1 | The equations of fast marching of order 1, solved by sweeping over the grid in alternating directions | Shrinks like `h` |
 
 The orders hold for smooth solutions. Next to a point source the solution is not smooth, which makes
-fast marching less accurate there. Fast sweeping is planned but not implemented yet.
+fast marching and fast sweeping less accurate there.
+
+Fast sweeping gives the same result as fast marching of order 1, but does not need a heap. It repeats
+its sweeps until one of them changes nothing. On open maps two to five sweeps are enough. Every time
+the fastest paths change direction, around walls or through varying slowness, more sweeps are needed,
+and fast marching becomes the faster method.
 
 The solver works in 1D, 2D and 3D. The visualizer shows 2D problems.
 
@@ -148,11 +154,11 @@ Containers have no direct access to the screen there.
 | --- | --- |
 | Left drag | Use the selected tool on the map |
 | Right drag | Erase |
-| `1` to `4` | Select an algorithm |
+| `1` to `5` | Select an algorithm |
 | `Tab` | Compare all algorithms side by side, or return to the selected one |
 | `T` | Time all algorithms |
 | `Space` | Run or pause |
-| `N` | Accept a single node |
+| `N` | Accept a single node, or visit one with fast sweeping |
 | `R` | Reset |
 | `P` | Show or hide the path |
 | `C` | Show or hide the contours |
@@ -163,10 +169,13 @@ sources, but only one destination. The white line is the fastest path between th
 source that reaches it first. It appears as soon as the front arrives at the destination, and follows
 when the destination is moved.
 
+Fast sweeping has no front. The animation shows how each sweep improves the arrival times, and the
+path appears at the end, because no value is final before that.
+
 The front moves three times slower through areas with magenta stripes.
 
-The comparison shows all four algorithms on the same map. They accept the same number of nodes per
-frame and share one colour scale, so equal colours and contours mean equal arrival times. The caption
+The comparison shows all algorithms on the same map. They accept the same number of nodes per frame,
+or visit that many in the case of fast sweeping, and share one colour scale, so equal colours and contours mean equal arrival times. The caption
 of each view shows the travel time and the length of its path. Drawing in one of the views changes all
 of them.
 
@@ -181,7 +190,7 @@ odin test eikonal
 ```
 
 The tests compare Dijkstra with exact grid distances, measure the order of convergence of fast
-marching in 2D and 3D, and check paths, walls, invalid options, the heap and stepping.
+marching in 2D and 3D, compare fast sweeping with fast marching on random maps, and check paths, walls, invalid options, the heap and stepping.
 
 ## Continuous Integration
 
@@ -212,6 +221,7 @@ can be downloaded there from the summary page of the run.
 | `eikonal/solver.odin` | Solver state, options and the procedures shared by all methods |
 | `eikonal/dijkstra.odin` | Dijkstra's algorithm |
 | `eikonal/fmm.odin` | Fast marching method |
+| `eikonal/fsm.odin` | Fast sweeping method |
 | `eikonal/path.odin` | Reconstruction of the fastest path |
 | `eikonal/grid.odin` | Grid and index calculations |
 | `eikonal/heap.odin` | Binary min-heap with decrease-key |
@@ -262,14 +272,14 @@ main :: proc() {
 
 | Option | Meaning |
 | --- | --- |
-| `connectivity` | Neighbours used by Dijkstra: `Face` (4 in 2D, 6 in 3D), `Edge` (8 and 18) or `Vertex` (26, 3D only). Fast marching needs `Face_Connectivity`. |
-| `max_iterations` | Limit on the number of accepted nodes. If it is reached, the solver stops with `converged = false`. |
-| `order` | Order of fast marching, 1 or 2. Ignored by Dijkstra. |
+| `connectivity` | Neighbours used by Dijkstra: `Face` (4 in 2D, 6 in 3D), `Edge` (8 and 18) or `Vertex` (26, 3D only). Fast marching and fast sweeping need `Face_Connectivity`. |
+| `max_iterations` | Limit on the number of accepted nodes, or of visited nodes for fast sweeping, where every sweep visits all nodes. If it is reached, the solver stops with `converged = false`. |
+| `order` | Order of fast marching, 1 or 2. Must be 1 for fast sweeping. Ignored by Dijkstra. |
 
 Use `solver_step` instead of `solver_run` to advance the solver by a few nodes at a time.
 
 `solver_path` returns the fastest path from a node back to its source. Dijkstra follows the stored
-predecessors, while fast marching follows the steepest descent of the arrival time:
+predecessors, while the other two follow the steepest descent of the arrival time:
 
 ```odin
 path, ok := eikonal.solver_path(&solver, eikonal.index_of(&grid, {50, 100, 0}))
