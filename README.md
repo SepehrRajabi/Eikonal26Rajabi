@@ -1,8 +1,8 @@
 # Eikonal Equation Visualization
 
 ---
-
-This project can be seen as the spiritual successor of my [Path-Finding-Visualizer](https://github.com/SepehrRajabi/Path-Finding-Visualizer)
+Scientific Computing Advanced Extensions Project Winter Semester 2026/2027
+This project can be seen as the spiritual successor to my [Path-Finding-Visualizer](https://github.com/SepehrRajabi/Path-Finding-Visualizer)
 
 ## Table of Contents
 
@@ -229,31 +229,31 @@ import "core:slice"
 import "eikonal"
 
 main :: proc() {
- grid, grid_err := eikonal.make_grid({101, 101}, {0.01, 0.01})
- assert(grid_err == .None)
+   grid, grid_err := eikonal.make_grid({101, 101}, {0.01, 0.01})
+   assert(grid_err == .None)
 
- slowness := make([]f64, grid.count)
- slice.fill(slowness, 1)
+   slowness := make([]f64, grid.count)
+   slice.fill(slowness, 1)
 
- // sources have a finite arrival time, all other nodes start at infinity
- arrival_time := make([]f64, grid.count)
- slice.fill(arrival_time, eikonal.INF)
- arrival_time[eikonal.index_of(&grid, {50, 50, 0})] = 0
+   // sources have a finite arrival time, all other nodes start at infinity
+   arrival_time := make([]f64, grid.count)
+   slice.fill(arrival_time, eikonal.INF)
+   arrival_time[eikonal.index_of(&grid, {50, 50, 0})] = 0
 
- // the solver takes ownership of slowness and arrival_time
- solver, err := eikonal.solver_init(
-  grid,
-  .Fast_Marching,
-  {connectivity = .Face_Connectivity, max_iterations = uint(grid.count) + 1, order = 2},
-  slowness,
-  arrival_time,
- )
- assert(err == .None)
- defer eikonal.solver_destroy(&solver)
+   // the solver takes ownership of slowness and arrival_time
+   solver, err := eikonal.solver_init(
+   grid,
+   .Fast_Marching,
+   {connectivity = .Face_Connectivity, max_iterations = uint(grid.count) + 1, order = 2},
+   slowness,
+   arrival_time,
+   )
+   assert(err == .None)
+   defer eikonal.solver_destroy(&solver)
 
- err = eikonal.solver_run(&solver)
- assert(err == .None)
- fmt.println(solver.arrival_time[eikonal.index_of(&grid, {50, 100, 0})]) // about 0.5
+   err = eikonal.solver_run(&solver)
+   assert(err == .None)
+   fmt.println(solver.arrival_time[eikonal.index_of(&grid, {50, 100, 0})]) // about 0.5
 }
 ```
 
