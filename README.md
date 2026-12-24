@@ -20,10 +20,14 @@ This project can be seen as the spiritual successor to my [Path-Finding-Visualiz
 
 ## Screenshots
 
-Dijkstra and fast marching on the same map. Dijkstra can only follow the grid, while fast marching comes close
-to the true distance and finds a smooth path:
+All algorithms on the same map. Dijkstra can only follow the grid, while fast marching and fast sweeping
+come close to the true distance and find a smooth path:
 
-![Animated comparison of Dijkstra and fast marching around disc obstacles](docs/images/comparison.gif)
+![Animated comparison of Dijkstra, fast marching and fast sweeping around disc obstacles](docs/images/comparison.gif)
+
+Fast sweeping passes over the whole grid in alternating directions, until nothing changes any more:
+
+![Animation of the sweeps around disc obstacles](docs/images/sweeping.gif)
 
 A single algorithm, with the solve times of all of them:
 
@@ -63,6 +67,9 @@ Fast sweeping gives the same result as fast marching of order 1, but does not ne
 its sweeps until one of them changes nothing. On open maps two to five sweeps are enough. Every time
 the fastest paths change direction, around walls or through varying slowness, more sweeps are needed,
 and fast marching becomes the faster method.
+
+With locking, a sweep skips every node whose neighbours have not improved since its last update. This
+changes neither the result nor the number of sweeps, but makes the later sweeps much cheaper.
 
 The solver works in 1D, 2D and 3D. The visualizer shows 2D problems.
 
@@ -154,7 +161,7 @@ Containers have no direct access to the screen there.
 | --- | --- |
 | Left drag | Use the selected tool on the map |
 | Right drag | Erase |
-| `1` to `5` | Select an algorithm |
+| `1` to `6` | Select an algorithm |
 | `Tab` | Compare all algorithms side by side, or return to the selected one |
 | `T` | Time all algorithms |
 | `Space` | Run or pause |
@@ -275,6 +282,7 @@ main :: proc() {
 | `connectivity` | Neighbours used by Dijkstra: `Face` (4 in 2D, 6 in 3D), `Edge` (8 and 18) or `Vertex` (26, 3D only). Fast marching and fast sweeping need `Face_Connectivity`. |
 | `max_iterations` | Limit on the number of accepted nodes, or of visited nodes for fast sweeping, where every sweep visits all nodes. If it is reached, the solver stops with `converged = false`. |
 | `order` | Order of fast marching, 1 or 2. Must be 1 for fast sweeping. Ignored by Dijkstra. |
+| `locking` | Fast sweeping only: skip nodes that cannot have changed. Off by default. |
 
 Use `solver_step` instead of `solver_run` to advance the solver by a few nodes at a time.
 
